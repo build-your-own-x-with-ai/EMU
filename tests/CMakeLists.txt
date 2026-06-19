@@ -15,3 +15,7 @@ add_test(NAME test_device COMMAND test_device)
 add_executable(test_interrupt unit/test_interrupt.c)
 target_link_libraries(test_interrupt emu_core)
 add_test(NAME test_interrupt COMMAND test_interrupt)
+
+add_executable(test_machine unit/test_machine.c)
+target_link_libraries(test_machine emu_core)
+add_test(NAME test_machine COMMAND test_machine)

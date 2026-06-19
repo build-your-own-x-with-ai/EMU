@@ -6,7 +6,7 @@
 
 typedef struct emu_cpu emu_cpu_t;
 
-typedef struct {
+typedef struct emu_interrupt_controller {
     uint32_t pending;
     uint32_t enabled;
     emu_cpu_t *cpu;
