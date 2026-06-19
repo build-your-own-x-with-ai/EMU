@@ -1,4 +1,5 @@
 #include "emu/memory.h"
+#include "emu/device.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -85,9 +86,8 @@ uint8_t emu_mem_read8(emu_memory_bus_t *bus, uint64_t addr) {
         return 0xFF;
     }
 
-    if (region->device) {
-        /* Device MMIO not yet implemented - will be added in commit 7 */
-        return 0xFF;
+    if (region->device && region->device->read) {
+        return (uint8_t)region->device->read(region->device, addr - region->base, 1);
     }
 
     uint64_t offset = addr - region->base;
@@ -100,8 +100,8 @@ void emu_mem_write8(emu_memory_bus_t *bus, uint64_t addr, uint8_t val) {
         return;
     }
 
-    if (region->device) {
-        /* Device MMIO not yet implemented - will be added in commit 7 */
+    if (region->device && region->device->write) {
+        region->device->write(region->device, addr - region->base, val, 1);
         return;
     }
 
