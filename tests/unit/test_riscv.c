@@ -1,7 +1,9 @@
 #include "emu/cpu.h"
+#include "emu/memory.h"
 #include "cpu/riscv.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <assert.h>
 
 extern void riscv_register(void);
@@ -158,6 +160,90 @@ static void test_all_registers(void) {
     printf("  PASS\n");
 }
 
+static void test_instruction_fetch(void) {
+    printf("Test: Instruction fetch from memory\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    assert(cpu != NULL);
+
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+    assert(ops != NULL);
+
+    /* Create memory bus and add RAM */
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    assert(bus != NULL);
+
+    uint8_t ram[1024];
+    /* Place a simple instruction at address 0 */
+    ram[0] = 0x13;  /* ADDI x1, x0, 1 (little-endian) */
+    ram[1] = 0x00;
+    ram[2] = 0x10;
+    ram[3] = 0x00;
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* Set PC to 0 */
+    ops->set_pc(cpu, 0);
+    assert(ops->get_pc(cpu) == 0);
+
+    /* Step CPU - should fetch instruction and increment PC */
+    uint32_t cycles = ops->step(cpu);
+    assert(cycles == 1);
+
+    /* PC should have advanced by 4 */
+    uint64_t pc = ops->get_pc(cpu);
+    assert(pc == 4);
+
+    /* Step again - PC should advance again */
+    ops->step(cpu);
+    pc = ops->get_pc(cpu);
+    assert(pc == 8);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_fetch_from_different_pc(void) {
+    printf("Test: Fetch from non-zero PC\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    assert(cpu != NULL);
+
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+    assert(ops != NULL);
+
+    /* Create memory bus */
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));  /* Fill with NOP-like instruction */
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* Start at PC = 0x100 */
+    ops->set_pc(cpu, 0x100);
+
+    ops->step(cpu);
+    uint64_t pc = ops->get_pc(cpu);
+    assert(pc == 0x104);
+
+    ops->step(cpu);
+    pc = ops->get_pc(cpu);
+    assert(pc == 0x108);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
 int main(void) {
     printf("Running RISC-V CPU structure tests\n\n");
 
@@ -167,6 +253,8 @@ int main(void) {
     test_pc_access();
     test_reset();
     test_all_registers();
+    test_instruction_fetch();
+    test_fetch_from_different_pc();
 
     printf("\nAll tests passed!\n");
     return 0;

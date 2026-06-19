@@ -46,9 +46,22 @@ static void riscv_reset(emu_cpu_t *cpu) {
 }
 
 static uint32_t riscv_step(emu_cpu_t *cpu) {
-    /* Will be implemented in commit 12+ */
-    (void)cpu;
-    return 1;
+    if (!cpu || !cpu->arch_data || !cpu->bus) {
+        return 1;
+    }
+
+    riscv_cpu_t *rv = (riscv_cpu_t *)cpu->arch_data;
+
+    /* Fetch instruction from PC */
+    uint32_t inst = emu_mem_read32(cpu->bus, rv->pc);
+
+    /* Increment PC (will be overridden by branches/jumps) */
+    rv->pc += 4;
+
+    /* Decode and execute will be implemented in commits 13+ */
+    (void)inst;
+
+    return 1; /* 1 cycle per instruction for now */
 }
 
 static uint64_t riscv_get_pc(emu_cpu_t *cpu) {
