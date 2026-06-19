@@ -11,6 +11,7 @@ emu_memory_bus_t* emu_memory_bus_create(void) {
     bus->regions = NULL;
     bus->num_regions = 0;
     bus->capacity = 0;
+    bus->last_region = NULL;
 
     return bus;
 }
@@ -58,9 +59,19 @@ static emu_memory_region_t* find_region(emu_memory_bus_t *bus, uint64_t addr) {
         return NULL;
     }
 
+    /* Fast path: check last accessed region */
+    if (bus->last_region) {
+        if (addr >= bus->last_region->base &&
+            addr < bus->last_region->base + bus->last_region->size) {
+            return bus->last_region;
+        }
+    }
+
+    /* Slow path: linear search */
     for (size_t i = 0; i < bus->num_regions; i++) {
         emu_memory_region_t *region = &bus->regions[i];
         if (addr >= region->base && addr < region->base + region->size) {
+            bus->last_region = region;
             return region;
         }
     }

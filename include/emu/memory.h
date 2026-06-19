@@ -19,6 +19,7 @@ typedef struct emu_memory_bus {
     emu_memory_region_t *regions;
     size_t num_regions;
     size_t capacity;
+    emu_memory_region_t *last_region;
 } emu_memory_bus_t;
 
 emu_memory_bus_t* emu_memory_bus_create(void);
