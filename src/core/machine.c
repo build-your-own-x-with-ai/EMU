@@ -99,3 +99,72 @@ int emu_machine_add_device(emu_machine_t *machine, emu_device_t *device) {
 
     return 0;
 }
+
+void emu_machine_run(emu_machine_t *machine, uint64_t cycles) {
+    if (!machine || !machine->cpu || !machine->cpu->ops || !machine->cpu->ops->step) {
+        return;
+    }
+
+    machine->running = true;
+    uint64_t target_cycles = machine->total_cycles + cycles;
+
+    while (machine->running && machine->total_cycles < target_cycles) {
+        /* Step CPU */
+        uint32_t cpu_cycles = machine->cpu->ops->step(machine->cpu);
+        machine->total_cycles += cpu_cycles;
+
+        /* Tick devices */
+        for (size_t i = 0; i < machine->num_devices; i++) {
+            emu_device_t *dev = machine->devices[i];
+            if (dev && dev->tick) {
+                dev->tick(dev, cpu_cycles);
+            }
+        }
+
+        /* Check for pending interrupts */
+        if (emu_interrupt_controller_has_pending(machine->pic)) {
+            int irq = emu_interrupt_controller_get_highest(machine->pic);
+            if (irq >= 0 && machine->cpu->ops->deliver_interrupt) {
+                machine->cpu->ops->deliver_interrupt(machine->cpu, irq);
+            }
+        }
+    }
+
+    machine->running = false;
+}
+
+void emu_machine_run_until_halt(emu_machine_t *machine) {
+    if (!machine || !machine->cpu || !machine->cpu->ops || !machine->cpu->ops->step) {
+        return;
+    }
+
+    machine->running = true;
+
+    while (machine->running) {
+        /* Step CPU */
+        uint32_t cpu_cycles = machine->cpu->ops->step(machine->cpu);
+        machine->total_cycles += cpu_cycles;
+
+        /* Tick devices */
+        for (size_t i = 0; i < machine->num_devices; i++) {
+            emu_device_t *dev = machine->devices[i];
+            if (dev && dev->tick) {
+                dev->tick(dev, cpu_cycles);
+            }
+        }
+
+        /* Check for pending interrupts */
+        if (emu_interrupt_controller_has_pending(machine->pic)) {
+            int irq = emu_interrupt_controller_get_highest(machine->pic);
+            if (irq >= 0 && machine->cpu->ops->deliver_interrupt) {
+                machine->cpu->ops->deliver_interrupt(machine->cpu, irq);
+            }
+        }
+    }
+}
+
+void emu_machine_halt(emu_machine_t *machine) {
+    if (machine) {
+        machine->running = false;
+    }
+}

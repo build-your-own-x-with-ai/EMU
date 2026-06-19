@@ -33,8 +33,9 @@ void emu_machine_reset(emu_machine_t *machine);
 /* Device management */
 int emu_machine_add_device(emu_machine_t *machine, emu_device_t *device);
 
-/* Execution (to be implemented in commit 10) */
+/* Execution */
 void emu_machine_run(emu_machine_t *machine, uint64_t cycles);
 void emu_machine_run_until_halt(emu_machine_t *machine);
+void emu_machine_halt(emu_machine_t *machine);
 
 #endif

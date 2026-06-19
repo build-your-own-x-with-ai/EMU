@@ -221,6 +221,89 @@ static void test_integration(void) {
     printf("  PASS\n");
 }
 
+static void test_run_cycles(void) {
+    printf("Test: Run machine for N cycles\n");
+
+    emu_cpu_register(&dummy_ops);
+
+    emu_machine_t *machine = emu_machine_create("dummy");
+    assert(machine != NULL);
+
+    machine->cpu->ops = &dummy_ops;
+
+    /* Run for 10 cycles */
+    emu_machine_run(machine, 10);
+
+    assert(machine->total_cycles == 10);
+    assert(machine->running == false);
+
+    /* Run for another 5 cycles */
+    emu_machine_run(machine, 5);
+
+    assert(machine->total_cycles == 15);
+
+    emu_machine_destroy(machine);
+
+    printf("  PASS\n");
+}
+
+static void device_tick_callback(emu_device_t *d, uint32_t cycles) {
+    int *count = (int *)d->priv;
+    (*count) += cycles;
+}
+
+static void test_device_tick(void) {
+    printf("Test: Devices tick during execution\n");
+
+    emu_cpu_register(&dummy_ops);
+
+    emu_machine_t *machine = emu_machine_create("dummy");
+    assert(machine != NULL);
+
+    machine->cpu->ops = &dummy_ops;
+
+    /* Create device with tick counter */
+    emu_device_t *dev = emu_device_create("ticker");
+    int tick_count = 0;
+    dev->priv = &tick_count;
+    dev->tick = device_tick_callback;
+
+    emu_machine_add_device(machine, dev);
+
+    /* Run for 5 cycles */
+    emu_machine_run(machine, 5);
+
+    assert(tick_count == 5);
+
+    emu_device_destroy(dev);
+    emu_machine_destroy(machine);
+
+    printf("  PASS\n");
+}
+
+static void test_halt(void) {
+    printf("Test: Machine halt stops execution\n");
+
+    emu_cpu_register(&dummy_ops);
+
+    emu_machine_t *machine = emu_machine_create("dummy");
+    assert(machine != NULL);
+
+    machine->cpu->ops = &dummy_ops;
+
+    /* Start running */
+    machine->running = true;
+
+    /* Halt it */
+    emu_machine_halt(machine);
+
+    assert(machine->running == false);
+
+    emu_machine_destroy(machine);
+
+    printf("  PASS\n");
+}
+
 int main(void) {
     printf("Running machine builder tests\n\n");
 
@@ -229,6 +312,9 @@ int main(void) {
     test_reset();
     test_add_device();
     test_integration();
+    test_run_cycles();
+    test_device_tick();
+    test_halt();
 
     printf("\nAll tests passed!\n");
     return 0;
