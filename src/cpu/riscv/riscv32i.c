@@ -1,0 +1,138 @@
+#include "cpu/riscv.h"
+#include "emu/cpu.h"
+#include "emu/memory.h"
+#include <stdlib.h>
+#include <string.h>
+
+static emu_cpu_t* riscv_create(void) {
+    emu_cpu_t *cpu = malloc(sizeof(emu_cpu_t));
+    if (!cpu) {
+        return NULL;
+    }
+
+    riscv_cpu_t *rv = malloc(sizeof(riscv_cpu_t));
+    if (!rv) {
+        free(cpu);
+        return NULL;
+    }
+
+    memset(rv->regs, 0, sizeof(rv->regs));
+    rv->pc = 0;
+
+    cpu->arch_data = rv;
+    cpu->bus = NULL;
+    cpu->ops = NULL;
+
+    return cpu;
+}
+
+static void riscv_destroy(emu_cpu_t *cpu) {
+    if (!cpu) {
+        return;
+    }
+
+    free(cpu->arch_data);
+    free(cpu);
+}
+
+static void riscv_reset(emu_cpu_t *cpu) {
+    if (!cpu || !cpu->arch_data) {
+        return;
+    }
+
+    riscv_cpu_t *rv = (riscv_cpu_t *)cpu->arch_data;
+    memset(rv->regs, 0, sizeof(rv->regs));
+    rv->pc = 0;
+}
+
+static uint32_t riscv_step(emu_cpu_t *cpu) {
+    /* Will be implemented in commit 12+ */
+    (void)cpu;
+    return 1;
+}
+
+static uint64_t riscv_get_pc(emu_cpu_t *cpu) {
+    if (!cpu || !cpu->arch_data) {
+        return 0;
+    }
+
+    riscv_cpu_t *rv = (riscv_cpu_t *)cpu->arch_data;
+    return rv->pc;
+}
+
+static void riscv_set_pc(emu_cpu_t *cpu, uint64_t pc) {
+    if (!cpu || !cpu->arch_data) {
+        return;
+    }
+
+    riscv_cpu_t *rv = (riscv_cpu_t *)cpu->arch_data;
+    rv->pc = (uint32_t)pc;
+}
+
+static uint64_t riscv_get_reg(emu_cpu_t *cpu, int reg_id) {
+    if (!cpu || !cpu->arch_data || reg_id < 0 || reg_id >= 32) {
+        return 0;
+    }
+
+    riscv_cpu_t *rv = (riscv_cpu_t *)cpu->arch_data;
+
+    /* x0 is hardwired to zero */
+    if (reg_id == 0) {
+        return 0;
+    }
+
+    return rv->regs[reg_id];
+}
+
+static void riscv_set_reg(emu_cpu_t *cpu, int reg_id, uint64_t value) {
+    if (!cpu || !cpu->arch_data || reg_id < 0 || reg_id >= 32) {
+        return;
+    }
+
+    /* x0 is hardwired to zero - writes are ignored */
+    if (reg_id == 0) {
+        return;
+    }
+
+    riscv_cpu_t *rv = (riscv_cpu_t *)cpu->arch_data;
+    rv->regs[reg_id] = (uint32_t)value;
+}
+
+static void riscv_deliver_interrupt(emu_cpu_t *cpu, int irq) {
+    /* Will be implemented in commit 28 */
+    (void)cpu;
+    (void)irq;
+}
+
+static void riscv_dump_state(emu_cpu_t *cpu) {
+    if (!cpu || !cpu->arch_data) {
+        return;
+    }
+
+    riscv_cpu_t *rv = (riscv_cpu_t *)cpu->arch_data;
+
+    /* Print PC and first few registers */
+    for (int i = 0; i < 8; i++) {
+        /* x0 always reads as zero */
+        uint32_t val = (i == 0) ? 0 : rv->regs[i];
+        (void)val; /* Suppress unused warning - will print in future commit */
+    }
+}
+
+static const emu_cpu_ops_t riscv_ops = {
+    .name = "riscv32",
+    .create = riscv_create,
+    .destroy = riscv_destroy,
+    .reset = riscv_reset,
+    .step = riscv_step,
+    .get_pc = riscv_get_pc,
+    .set_pc = riscv_set_pc,
+    .get_reg = riscv_get_reg,
+    .set_reg = riscv_set_reg,
+    .deliver_interrupt = riscv_deliver_interrupt,
+    .dump_state = riscv_dump_state,
+};
+
+void riscv_register(void) {
+    emu_cpu_register(&riscv_ops);
+}
