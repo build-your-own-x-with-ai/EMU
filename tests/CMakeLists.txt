@@ -11,3 +11,7 @@ add_test(NAME test_cpu COMMAND test_cpu)
 add_executable(test_device unit/test_device.c)
 target_link_libraries(test_device emu_core)
 add_test(NAME test_device COMMAND test_device)
+
+add_executable(test_interrupt unit/test_interrupt.c)
+target_link_libraries(test_interrupt emu_core)
+add_test(NAME test_interrupt COMMAND test_interrupt)
