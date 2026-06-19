@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "Bash(git init *)",
+      "Bash(mkdir -p build)",
+      "Bash(cmake ..)",
+      "Bash(make)",
+      "Bash(make *)",
+      "Bash(ctest *)",
+      "Bash(rm -rf build)",
+      "Bash(mkdir build *)"
+    ]
+  }
+}
