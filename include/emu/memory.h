@@ -29,4 +29,10 @@ int emu_memory_bus_add_region(emu_memory_bus_t *bus, uint64_t base, uint64_t siz
 uint8_t emu_mem_read8(emu_memory_bus_t *bus, uint64_t addr);
 void emu_mem_write8(emu_memory_bus_t *bus, uint64_t addr, uint8_t val);
 
+uint16_t emu_mem_read16(emu_memory_bus_t *bus, uint64_t addr);
+void emu_mem_write16(emu_memory_bus_t *bus, uint64_t addr, uint16_t val);
+
+uint32_t emu_mem_read32(emu_memory_bus_t *bus, uint64_t addr);
+void emu_mem_write32(emu_memory_bus_t *bus, uint64_t addr, uint32_t val);
+
 #endif

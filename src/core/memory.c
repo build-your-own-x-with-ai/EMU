@@ -101,3 +101,30 @@ void emu_mem_write8(emu_memory_bus_t *bus, uint64_t addr, uint8_t val) {
     uint64_t offset = addr - region->base;
     region->data[offset] = val;
 }
+
+uint16_t emu_mem_read16(emu_memory_bus_t *bus, uint64_t addr) {
+    uint8_t lo = emu_mem_read8(bus, addr);
+    uint8_t hi = emu_mem_read8(bus, addr + 1);
+    return (uint16_t)lo | ((uint16_t)hi << 8);
+}
+
+void emu_mem_write16(emu_memory_bus_t *bus, uint64_t addr, uint16_t val) {
+    emu_mem_write8(bus, addr, (uint8_t)(val & 0xFF));
+    emu_mem_write8(bus, addr + 1, (uint8_t)((val >> 8) & 0xFF));
+}
+
+uint32_t emu_mem_read32(emu_memory_bus_t *bus, uint64_t addr) {
+    uint8_t b0 = emu_mem_read8(bus, addr);
+    uint8_t b1 = emu_mem_read8(bus, addr + 1);
+    uint8_t b2 = emu_mem_read8(bus, addr + 2);
+    uint8_t b3 = emu_mem_read8(bus, addr + 3);
+    return (uint32_t)b0 | ((uint32_t)b1 << 8) |
+           ((uint32_t)b2 << 16) | ((uint32_t)b3 << 24);
+}
+
+void emu_mem_write32(emu_memory_bus_t *bus, uint64_t addr, uint32_t val) {
+    emu_mem_write8(bus, addr, (uint8_t)(val & 0xFF));
+    emu_mem_write8(bus, addr + 1, (uint8_t)((val >> 8) & 0xFF));
+    emu_mem_write8(bus, addr + 2, (uint8_t)((val >> 16) & 0xFF));
+    emu_mem_write8(bus, addr + 3, (uint8_t)((val >> 24) & 0xFF));
+}

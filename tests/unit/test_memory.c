@@ -133,6 +133,62 @@ static void test_write8_readonly(void) {
     printf("  PASS\n");
 }
 
+static void test_read16_write16(void) {
+    printf("Test: Read and write 16-bit values (little-endian)\n");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    assert(bus != NULL);
+
+    uint8_t ram[256];
+    memset(ram, 0, sizeof(ram));
+
+    int result = emu_memory_bus_add_region(bus, 0x1000, 256, ram, true, NULL);
+    assert(result == 0);
+
+    emu_mem_write16(bus, 0x1000, 0x1234);
+    assert(ram[0] == 0x34);
+    assert(ram[1] == 0x12);
+
+    uint16_t val = emu_mem_read16(bus, 0x1000);
+    assert(val == 0x1234);
+
+    emu_mem_write16(bus, 0x1010, 0xABCD);
+    uint16_t val2 = emu_mem_read16(bus, 0x1010);
+    assert(val2 == 0xABCD);
+
+    emu_memory_bus_destroy(bus);
+    printf("  PASS\n");
+}
+
+static void test_read32_write32(void) {
+    printf("Test: Read and write 32-bit values (little-endian)\n");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    assert(bus != NULL);
+
+    uint8_t ram[256];
+    memset(ram, 0, sizeof(ram));
+
+    int result = emu_memory_bus_add_region(bus, 0x2000, 256, ram, true, NULL);
+    assert(result == 0);
+
+    emu_mem_write32(bus, 0x2000, 0x12345678);
+    assert(ram[0] == 0x78);
+    assert(ram[1] == 0x56);
+    assert(ram[2] == 0x34);
+    assert(ram[3] == 0x12);
+
+    uint32_t val = emu_mem_read32(bus, 0x2000);
+    assert(val == 0x12345678);
+
+    emu_mem_write32(bus, 0x2020, 0xDEADBEEF);
+    uint32_t val2 = emu_mem_read32(bus, 0x2020);
+    assert(val2 == 0xDEADBEEF);
+
+    emu_memory_bus_destroy(bus);
+    printf("  PASS\n");
+}
+
 int main(void) {
     printf("Running memory bus structure tests\n\n");
 
@@ -142,6 +198,8 @@ int main(void) {
     test_read8_write8();
     test_read8_unmapped();
     test_write8_readonly();
+    test_read16_write16();
+    test_read32_write32();
 
     printf("\nAll tests passed!\n");
     return 0;
