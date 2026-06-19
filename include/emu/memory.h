@@ -1,0 +1,29 @@
+#ifndef EMU_MEMORY_H
+#define EMU_MEMORY_H
+
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+
+typedef struct emu_device emu_device_t;
+
+typedef struct {
+    uint64_t base;
+    uint64_t size;
+    uint8_t *data;
+    bool writable;
+    emu_device_t *device;
+} emu_memory_region_t;
+
+typedef struct emu_memory_bus {
+    emu_memory_region_t *regions;
+    size_t num_regions;
+    size_t capacity;
+} emu_memory_bus_t;
+
+emu_memory_bus_t* emu_memory_bus_create(void);
+void emu_memory_bus_destroy(emu_memory_bus_t *bus);
+int emu_memory_bus_add_region(emu_memory_bus_t *bus, uint64_t base, uint64_t size,
+                               uint8_t *data, bool writable, emu_device_t *device);
+
+#endif
