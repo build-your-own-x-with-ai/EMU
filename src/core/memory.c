@@ -52,3 +52,52 @@ int emu_memory_bus_add_region(emu_memory_bus_t *bus, uint64_t base, uint64_t siz
 
     return 0;
 }
+
+static emu_memory_region_t* find_region(emu_memory_bus_t *bus, uint64_t addr) {
+    if (!bus) {
+        return NULL;
+    }
+
+    for (size_t i = 0; i < bus->num_regions; i++) {
+        emu_memory_region_t *region = &bus->regions[i];
+        if (addr >= region->base && addr < region->base + region->size) {
+            return region;
+        }
+    }
+
+    return NULL;
+}
+
+uint8_t emu_mem_read8(emu_memory_bus_t *bus, uint64_t addr) {
+    emu_memory_region_t *region = find_region(bus, addr);
+    if (!region) {
+        return 0xFF;
+    }
+
+    if (region->device) {
+        /* Device MMIO not yet implemented - will be added in commit 7 */
+        return 0xFF;
+    }
+
+    uint64_t offset = addr - region->base;
+    return region->data[offset];
+}
+
+void emu_mem_write8(emu_memory_bus_t *bus, uint64_t addr, uint8_t val) {
+    emu_memory_region_t *region = find_region(bus, addr);
+    if (!region) {
+        return;
+    }
+
+    if (region->device) {
+        /* Device MMIO not yet implemented - will be added in commit 7 */
+        return;
+    }
+
+    if (!region->writable) {
+        return;
+    }
+
+    uint64_t offset = addr - region->base;
+    region->data[offset] = val;
+}

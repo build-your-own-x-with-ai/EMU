@@ -26,4 +26,7 @@ void emu_memory_bus_destroy(emu_memory_bus_t *bus);
 int emu_memory_bus_add_region(emu_memory_bus_t *bus, uint64_t base, uint64_t size,
                                uint8_t *data, bool writable, emu_device_t *device);
 
+uint8_t emu_mem_read8(emu_memory_bus_t *bus, uint64_t addr);
+void emu_mem_write8(emu_memory_bus_t *bus, uint64_t addr, uint8_t val);
+
 #endif

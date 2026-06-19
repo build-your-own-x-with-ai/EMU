@@ -9,7 +9,8 @@
       "Bash(make *)",
       "Bash(ctest *)",
       "Bash(rm -rf build)",
-      "Bash(mkdir build *)"
+      "Bash(mkdir build *)",
+      "Bash(git commit *)"
     ]
   }
 }
