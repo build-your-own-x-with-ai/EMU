@@ -546,6 +546,70 @@ static void test_alu_comparison(void) {
     printf("  PASS\n");
 }
 
+static void test_decode_i_type(void) {
+    printf("Test: Decode I-type instruction (ADDI)\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+
+    /* ADDI x1, x0, 42
+     * Format: imm[31:20] rs1[19:15] funct3[14:12] rd[11:7] opcode[6:0]
+     * imm=42, rs1=0, funct3=0, rd=1, opcode=0x13 */
+    uint32_t imm = 42;
+    uint32_t inst = (imm << 20) | (0 << 15) | (0 << 12) | (1 << 7) | 0x13;
+
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    ops->set_pc(cpu, 0);
+
+    /* Decoder should parse this without crashing */
+    uint32_t cycles = ops->step(cpu);
+    assert(cycles == 1);
+    assert(ops->get_pc(cpu) == 4);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_decode_i_immediate(void) {
+    printf("Test: I-type immediate extraction\n");
+
+    /* Positive immediate: ADDI x1, x0, 42 */
+    uint32_t inst = 0x02A00093;
+    int32_t imm = get_imm_i(inst);
+    assert(imm == 42);
+
+    /* Negative immediate: ADDI x1, x0, -1 */
+    inst = 0xFFF00093;
+    imm = get_imm_i(inst);
+    assert(imm == -1);
+
+    /* Max positive: 2047 */
+    inst = 0x7FF00093;
+    imm = get_imm_i(inst);
+    assert(imm == 2047);
+
+    /* Max negative: -2048 */
+    inst = 0x80000093;
+    imm = get_imm_i(inst);
+    assert(imm == -2048);
+
+    printf("  PASS\n");
+}
+
 int main(void) {
     printf("Running RISC-V CPU structure tests\n\n");
 
@@ -564,6 +628,8 @@ int main(void) {
     test_alu_logical();
     test_alu_shifts();
     test_alu_comparison();
+    test_decode_i_type();
+    test_decode_i_immediate();
 
     printf("\nAll tests passed!\n");
     return 0;

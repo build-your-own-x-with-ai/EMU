@@ -65,6 +65,7 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
     uint32_t rs1 = get_rs1(inst);
     uint32_t rs2 = get_rs2(inst);
     uint32_t funct7 = get_funct7(inst);
+    int32_t imm_i = get_imm_i(inst);
 
     /* Execute based on opcode */
     switch (opcode) {
@@ -114,6 +115,12 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
             if (rd != 0) {
                 rv->regs[rd] = result;
             }
+            break;
+        }
+
+        case OPCODE_OP_IMM: {
+            /* I-type ALU operations - will implement in commit 16 */
+            (void)imm_i;
             break;
         }
 

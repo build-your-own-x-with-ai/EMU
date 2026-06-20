@@ -35,6 +35,12 @@ static inline uint32_t get_funct7(uint32_t inst) {
     return (inst >> 25) & 0x7F;
 }
 
+/* I-type immediate: sign-extend bits [31:20] */
+static inline int32_t get_imm_i(uint32_t inst) {
+    int32_t imm = (int32_t)inst >> 20;  /* Arithmetic shift sign-extends */
+    return imm;
+}
+
 /* Opcodes */
 #define OPCODE_OP       0x33  /* R-type ALU operations */
 #define OPCODE_OP_IMM   0x13  /* I-type ALU operations */
