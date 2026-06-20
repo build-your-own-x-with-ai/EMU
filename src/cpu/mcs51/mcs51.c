@@ -9,6 +9,18 @@ static inline uint8_t get_register_bank(mcs51_cpu_t *cpu) {
     return (cpu->psw & (PSW_RS1 | PSW_RS0)) << 1;  /* Banks at 0x00, 0x08, 0x10, 0x18 */
 }
 
+/* Get register value (R0-R7) from current bank */
+static inline uint8_t get_register(mcs51_cpu_t *cpu, uint8_t reg) {
+    uint8_t bank = get_register_bank(cpu);
+    return cpu->iram[bank + (reg & 0x07)];
+}
+
+/* Set register value (R0-R7) in current bank */
+static inline void set_register(mcs51_cpu_t *cpu, uint8_t reg, uint8_t value) {
+    uint8_t bank = get_register_bank(cpu);
+    cpu->iram[bank + (reg & 0x07)] = value;
+}
+
 /* Read from internal RAM or SFR */
 static uint8_t read_direct(mcs51_cpu_t *cpu, uint8_t addr) {
     if (addr < 0x80) {
@@ -530,6 +542,301 @@ static uint32_t mcs51_step(emu_cpu_t *cpu) {
             uint8_t high = pop_stack(mcs51);
             uint8_t low = pop_stack(mcs51);
             mcs51->pc = (high << 8) | low;
+            break;
+        }
+
+        /* MOVC - Move code byte */
+        case 0x93: {  /* MOVC A, @A+DPTR */
+            uint16_t addr = mcs51->acc + mcs51->dptr;
+            mcs51->acc = emu_mem_read8(cpu->bus, addr);
+            update_parity(mcs51);
+            break;
+        }
+
+        case 0x83: {  /* MOVC A, @A+PC */
+            uint16_t addr = mcs51->acc + mcs51->pc;
+            mcs51->acc = emu_mem_read8(cpu->bus, addr);
+            update_parity(mcs51);
+            break;
+        }
+
+        /* MOVX - Move external */
+        case 0xE0: {  /* MOVX A, @DPTR */
+            mcs51->acc = emu_mem_read8(cpu->bus, mcs51->dptr);
+            update_parity(mcs51);
+            break;
+        }
+
+        case 0xF0: {  /* MOVX @DPTR, A */
+            emu_mem_write8(cpu->bus, mcs51->dptr, mcs51->acc);
+            break;
+        }
+
+        case 0xE2:  /* MOVX A, @R0 */
+        case 0xE3: {  /* MOVX A, @R1 */
+            uint8_t reg = opcode & 0x01;
+            uint8_t addr = get_register(mcs51, reg);
+            mcs51->acc = emu_mem_read8(cpu->bus, addr);
+            update_parity(mcs51);
+            break;
+        }
+
+        case 0xF2:  /* MOVX @R0, A */
+        case 0xF3: {  /* MOVX @R1, A */
+            uint8_t reg = opcode & 0x01;
+            uint8_t addr = get_register(mcs51, reg);
+            emu_mem_write8(cpu->bus, addr, mcs51->acc);
+            break;
+        }
+
+        /* XCH - Exchange */
+        case 0xC5: {  /* XCH A, direct */
+            uint8_t addr = fetch_byte(cpu);
+            uint8_t temp = mcs51->acc;
+            mcs51->acc = read_direct(mcs51, addr);
+            write_direct(mcs51, addr, temp);
+            update_parity(mcs51);
+            break;
+        }
+
+        case 0xC8:  /* XCH A, R0 */
+        case 0xC9:  /* XCH A, R1 */
+        case 0xCA:  /* XCH A, R2 */
+        case 0xCB:  /* XCH A, R3 */
+        case 0xCC:  /* XCH A, R4 */
+        case 0xCD:  /* XCH A, R5 */
+        case 0xCE:  /* XCH A, R6 */
+        case 0xCF: {  /* XCH A, R7 */
+            uint8_t reg = opcode & 0x07;
+            uint8_t temp = mcs51->acc;
+            mcs51->acc = get_register(mcs51, reg);
+            set_register(mcs51, reg, temp);
+            update_parity(mcs51);
+            break;
+        }
+
+        /* XCHD - Exchange digit */
+        case 0xD6:  /* XCHD A, @R0 */
+        case 0xD7: {  /* XCHD A, @R1 */
+            uint8_t reg = opcode & 0x01;
+            uint8_t addr = get_register(mcs51, reg);
+            uint8_t data = mcs51->iram[addr];
+            uint8_t temp = mcs51->acc & 0x0F;
+            mcs51->acc = (mcs51->acc & 0xF0) | (data & 0x0F);
+            mcs51->iram[addr] = (data & 0xF0) | temp;
+            update_parity(mcs51);
+            break;
+        }
+
+        /* MOVC - Move code byte */
+        case 0xD4: {  /* DA A */
+            uint8_t correction = 0;
+            if ((mcs51->acc & 0x0F) > 9 || (mcs51->psw & PSW_AC)) {
+                correction = 0x06;
+            }
+            if ((mcs51->acc & 0xF0) > 0x90 || (mcs51->psw & PSW_CY)) {
+                correction |= 0x60;
+            }
+            uint16_t result = mcs51->acc + correction;
+            if (result > 0xFF) {
+                mcs51->psw |= PSW_CY;
+            }
+            mcs51->acc = result & 0xFF;
+            update_parity(mcs51);
+            break;
+        }
+
+        /* ACALL - Absolute call */
+        case 0x11: case 0x31: case 0x51: case 0x71:
+        case 0x91: case 0xB1: case 0xD1: case 0xF1: {
+            uint8_t addr11_low = fetch_byte(cpu);
+            uint16_t target = (mcs51->pc & 0xF800) | ((opcode & 0xE0) << 3) | addr11_low;
+            push_stack(mcs51, mcs51->pc & 0xFF);
+            push_stack(mcs51, (mcs51->pc >> 8) & 0xFF);
+            mcs51->pc = target;
+            break;
+        }
+
+        /* AJMP - Absolute jump */
+        case 0x01: case 0x21: case 0x41: case 0x61:
+        case 0x81: case 0xA1: case 0xC1: case 0xE1: {
+            uint8_t addr11_low = fetch_byte(cpu);
+            uint16_t target = (mcs51->pc & 0xF800) | ((opcode & 0xE0) << 3) | addr11_low;
+            mcs51->pc = target;
+            break;
+        }
+
+        /* JC/JNC - Jump if carry */
+        case 0x40: {  /* JC rel */
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            if (mcs51->psw & PSW_CY) {
+                mcs51->pc += offset;
+            }
+            break;
+        }
+
+        case 0x50: {  /* JNC rel */
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            if (!(mcs51->psw & PSW_CY)) {
+                mcs51->pc += offset;
+            }
+            break;
+        }
+
+        /* JB/JNB - Jump if bit */
+        case 0x20: {  /* JB bit, rel */
+            uint8_t bit = fetch_byte(cpu);
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            /* Bit addressing: bits 0-7F are in bit-addressable RAM (0x20-0x2F) */
+            /* Bits 80-FF are in SFRs */
+            bool bit_value;
+            if (bit < 0x80) {
+                uint8_t byte_addr = 0x20 + (bit >> 3);
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (mcs51->iram[byte_addr] >> bit_pos) & 1;
+            } else {
+                uint8_t byte_addr = bit & 0xF8;
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (read_direct(mcs51, byte_addr) >> bit_pos) & 1;
+            }
+            if (bit_value) {
+                mcs51->pc += offset;
+            }
+            break;
+        }
+
+        case 0x30: {  /* JNB bit, rel */
+            uint8_t bit = fetch_byte(cpu);
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            bool bit_value;
+            if (bit < 0x80) {
+                uint8_t byte_addr = 0x20 + (bit >> 3);
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (mcs51->iram[byte_addr] >> bit_pos) & 1;
+            } else {
+                uint8_t byte_addr = bit & 0xF8;
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (read_direct(mcs51, byte_addr) >> bit_pos) & 1;
+            }
+            if (!bit_value) {
+                mcs51->pc += offset;
+            }
+            break;
+        }
+
+        /* JBC - Jump if bit set and clear */
+        case 0x10: {  /* JBC bit, rel */
+            uint8_t bit = fetch_byte(cpu);
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            bool bit_value;
+            if (bit < 0x80) {
+                uint8_t byte_addr = 0x20 + (bit >> 3);
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (mcs51->iram[byte_addr] >> bit_pos) & 1;
+                if (bit_value) {
+                    mcs51->iram[byte_addr] &= ~(1 << bit_pos);
+                }
+            } else {
+                uint8_t byte_addr = bit & 0xF8;
+                uint8_t bit_pos = bit & 0x07;
+                uint8_t byte_val = read_direct(mcs51, byte_addr);
+                bit_value = (byte_val >> bit_pos) & 1;
+                if (bit_value) {
+                    write_direct(mcs51, byte_addr, byte_val & ~(1 << bit_pos));
+                }
+            }
+            if (bit_value) {
+                mcs51->pc += offset;
+            }
+            break;
+        }
+
+        /* SETB/CLR - Set/clear bit */
+        case 0xD2: {  /* SETB bit */
+            uint8_t bit = fetch_byte(cpu);
+            if (bit < 0x80) {
+                uint8_t byte_addr = 0x20 + (bit >> 3);
+                uint8_t bit_pos = bit & 0x07;
+                mcs51->iram[byte_addr] |= (1 << bit_pos);
+            } else {
+                uint8_t byte_addr = bit & 0xF8;
+                uint8_t bit_pos = bit & 0x07;
+                write_direct(mcs51, byte_addr, read_direct(mcs51, byte_addr) | (1 << bit_pos));
+            }
+            break;
+        }
+
+        case 0xC2: {  /* CLR bit */
+            uint8_t bit = fetch_byte(cpu);
+            if (bit < 0x80) {
+                uint8_t byte_addr = 0x20 + (bit >> 3);
+                uint8_t bit_pos = bit & 0x07;
+                mcs51->iram[byte_addr] &= ~(1 << bit_pos);
+            } else {
+                uint8_t byte_addr = bit & 0xF8;
+                uint8_t bit_pos = bit & 0x07;
+                write_direct(mcs51, byte_addr, read_direct(mcs51, byte_addr) & ~(1 << bit_pos));
+            }
+            break;
+        }
+
+        /* CPL bit - Complement bit */
+        case 0xB2: {  /* CPL bit */
+            uint8_t bit = fetch_byte(cpu);
+            if (bit < 0x80) {
+                uint8_t byte_addr = 0x20 + (bit >> 3);
+                uint8_t bit_pos = bit & 0x07;
+                mcs51->iram[byte_addr] ^= (1 << bit_pos);
+            } else {
+                uint8_t byte_addr = bit & 0xF8;
+                uint8_t bit_pos = bit & 0x07;
+                write_direct(mcs51, byte_addr, read_direct(mcs51, byte_addr) ^ (1 << bit_pos));
+            }
+            break;
+        }
+
+        /* MOV bit operations */
+        case 0x92: {  /* MOV bit, C */
+            uint8_t bit = fetch_byte(cpu);
+            bool carry = (mcs51->psw & PSW_CY) != 0;
+            if (bit < 0x80) {
+                uint8_t byte_addr = 0x20 + (bit >> 3);
+                uint8_t bit_pos = bit & 0x07;
+                if (carry) {
+                    mcs51->iram[byte_addr] |= (1 << bit_pos);
+                } else {
+                    mcs51->iram[byte_addr] &= ~(1 << bit_pos);
+                }
+            } else {
+                uint8_t byte_addr = bit & 0xF8;
+                uint8_t bit_pos = bit & 0x07;
+                uint8_t byte_val = read_direct(mcs51, byte_addr);
+                if (carry) {
+                    write_direct(mcs51, byte_addr, byte_val | (1 << bit_pos));
+                } else {
+                    write_direct(mcs51, byte_addr, byte_val & ~(1 << bit_pos));
+                }
+            }
+            break;
+        }
+
+        case 0xA2: {  /* MOV C, bit */
+            uint8_t bit = fetch_byte(cpu);
+            bool bit_value;
+            if (bit < 0x80) {
+                uint8_t byte_addr = 0x20 + (bit >> 3);
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (mcs51->iram[byte_addr] >> bit_pos) & 1;
+            } else {
+                uint8_t byte_addr = bit & 0xF8;
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (read_direct(mcs51, byte_addr) >> bit_pos) & 1;
+            }
+            if (bit_value) {
+                mcs51->psw |= PSW_CY;
+            } else {
+                mcs51->psw &= ~PSW_CY;
+            }
             break;
         }
 
