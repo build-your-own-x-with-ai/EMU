@@ -7,6 +7,7 @@ add_library(emu_core STATIC
     core/gdb_server.c
     cpu/riscv/riscv32i.c
     cpu/mcs51/mcs51.c
+    cpu/mos6502/mos6502.c
     devices/uart.c
     devices/timer.c
 )

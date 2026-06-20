@@ -35,3 +35,7 @@ add_test(NAME test_timer COMMAND test_timer)
 add_executable(test_mcs51 unit/test_mcs51.c)
 target_link_libraries(test_mcs51 emu_core)
 add_test(NAME test_mcs51 COMMAND test_mcs51)
+
+add_executable(test_mos6502 unit/test_mos6502.c)
+target_link_libraries(test_mos6502 emu_core)
+add_test(NAME test_mos6502 COMMAND test_mos6502)
