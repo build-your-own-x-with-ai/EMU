@@ -8,6 +8,7 @@
 typedef struct {
     uint32_t regs[32];  /* x0-x31: general purpose registers */
     uint32_t pc;        /* Program counter */
+    uint32_t csr[4096]; /* Control and Status Registers */
 } riscv_cpu_t;
 
 /* Instruction decode helpers */
@@ -81,5 +82,21 @@ static inline int32_t get_imm_j(uint32_t inst) {
 #define OPCODE_LUI      0x37  /* LUI */
 #define OPCODE_AUIPC    0x17  /* AUIPC */
 #define OPCODE_SYSTEM   0x73  /* ECALL, EBREAK, CSR */
+#define OPCODE_FENCE    0x0F  /* FENCE */
+
+/* CSR addresses (commonly used) */
+#define CSR_MSTATUS     0x300
+#define CSR_MISA        0x301
+#define CSR_MIE         0x304
+#define CSR_MTVEC       0x305
+#define CSR_MSCRATCH    0x340
+#define CSR_MEPC        0x341
+#define CSR_MCAUSE      0x342
+#define CSR_MTVAL       0x343
+#define CSR_MIP         0x344
+
+/* Exception causes */
+#define CAUSE_ECALL_FROM_M  11
+#define CAUSE_BREAKPOINT    3
 
 #endif

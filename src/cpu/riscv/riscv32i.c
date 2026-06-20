@@ -18,6 +18,7 @@ static emu_cpu_t* riscv_create(void) {
 
     memset(rv->regs, 0, sizeof(rv->regs));
     rv->pc = 0;
+    memset(rv->csr, 0, sizeof(rv->csr));
 
     cpu->arch_data = rv;
     cpu->bus = NULL;
@@ -43,6 +44,7 @@ static void riscv_reset(emu_cpu_t *cpu) {
     riscv_cpu_t *rv = (riscv_cpu_t *)cpu->arch_data;
     memset(rv->regs, 0, sizeof(rv->regs));
     rv->pc = 0;
+    memset(rv->csr, 0, sizeof(rv->csr));
 }
 
 static uint32_t riscv_step(emu_cpu_t *cpu) {
@@ -290,6 +292,67 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
             if (rd != 0) {
                 rv->regs[rd] = return_addr;
             }
+            break;
+        }
+
+        case OPCODE_SYSTEM: {
+            /* ECALL, EBREAK, and CSR instructions */
+            if (funct3 == 0x0) {
+                if (imm_i == 0) {
+                    /* ECALL - environment call */
+                    /* For now, treat as NOP - will implement trap handling later */
+                } else if (imm_i == 1) {
+                    /* EBREAK - breakpoint */
+                    /* For now, treat as NOP - will implement trap handling later */
+                }
+            } else {
+                /* CSR instructions */
+                uint32_t csr_addr = (uint32_t)imm_i & 0xFFF;
+                uint32_t csr_val = rv->csr[csr_addr];
+                uint32_t src_val = (rs1 == 0) ? 0 : rv->regs[rs1];
+                uint32_t new_csr_val = csr_val;
+
+                if (funct3 == 0x1) {
+                    /* CSRRW - CSR read/write */
+                    new_csr_val = src_val;
+                } else if (funct3 == 0x2) {
+                    /* CSRRS - CSR read and set bits */
+                    if (rs1 != 0) {
+                        new_csr_val = csr_val | src_val;
+                    }
+                } else if (funct3 == 0x3) {
+                    /* CSRRC - CSR read and clear bits */
+                    if (rs1 != 0) {
+                        new_csr_val = csr_val & ~src_val;
+                    }
+                } else if (funct3 == 0x5) {
+                    /* CSRRWI - CSR read/write immediate */
+                    new_csr_val = rs1;  /* rs1 field contains immediate value */
+                } else if (funct3 == 0x6) {
+                    /* CSRRSI - CSR read and set bits immediate */
+                    if (rs1 != 0) {
+                        new_csr_val = csr_val | rs1;
+                    }
+                } else if (funct3 == 0x7) {
+                    /* CSRRCI - CSR read and clear bits immediate */
+                    if (rs1 != 0) {
+                        new_csr_val = csr_val & ~rs1;
+                    }
+                }
+
+                /* Write old CSR value to rd */
+                if (rd != 0) {
+                    rv->regs[rd] = csr_val;
+                }
+
+                /* Update CSR with new value */
+                rv->csr[csr_addr] = new_csr_val;
+            }
+            break;
+        }
+
+        case OPCODE_FENCE: {
+            /* FENCE - memory ordering (NOP for single-threaded emulator) */
             break;
         }
 

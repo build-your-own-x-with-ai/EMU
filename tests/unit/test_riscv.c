@@ -1745,6 +1745,316 @@ static void test_function_call(void) {
     printf("  PASS\n");
 }
 
+static void test_csr_rw(void) {
+    printf("Test: CSR read/write instructions (CSRRW)\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* CSRRW x1, mscratch, x2: write x2 to mscratch, read old value to x1 */
+    /* mscratch = 0x340 */
+    uint32_t inst = 0x340110F3;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->set_reg(cpu, 2, 0x12345678);
+
+    ops->step(cpu);
+
+    /* x1 should have old CSR value (0) */
+    assert(ops->get_reg(cpu, 1) == 0);
+
+    /* Write again to verify CSR was updated */
+    ram[4] = inst & 0xFF;
+    ram[5] = (inst >> 8) & 0xFF;
+    ram[6] = (inst >> 16) & 0xFF;
+    ram[7] = (inst >> 24) & 0xFF;
+
+    ops->set_reg(cpu, 2, 0xABCDEF00);
+    ops->step(cpu);
+
+    /* x1 should now have previous value */
+    assert(ops->get_reg(cpu, 1) == 0x12345678);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_csr_rs(void) {
+    printf("Test: CSR read and set bits (CSRRS)\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* First set CSR to known value using CSRRW */
+    uint32_t inst_w = 0x340110F3;
+    ram[0] = inst_w & 0xFF;
+    ram[1] = (inst_w >> 8) & 0xFF;
+    ram[2] = (inst_w >> 16) & 0xFF;
+    ram[3] = (inst_w >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->set_reg(cpu, 2, 0x0F0F0F0F);
+    ops->step(cpu);
+
+    /* CSRRS x3, mscratch, x4: set bits, read old value */
+    uint32_t inst_rs = 0x340221F3;
+    ram[4] = inst_rs & 0xFF;
+    ram[5] = (inst_rs >> 8) & 0xFF;
+    ram[6] = (inst_rs >> 16) & 0xFF;
+    ram[7] = (inst_rs >> 24) & 0xFF;
+
+    ops->set_reg(cpu, 4, 0xF0F0F0F0);
+    ops->step(cpu);
+
+    /* x3 should have old value */
+    assert(ops->get_reg(cpu, 3) == 0x0F0F0F0F);
+
+    /* Read CSR again to verify bits were set */
+    /* CSRRS x3, mscratch, x0: read only (rs1=0) */
+    uint32_t inst_r = 0x340021F3;
+    ram[8] = inst_r & 0xFF;
+    ram[9] = (inst_r >> 8) & 0xFF;
+    ram[10] = (inst_r >> 16) & 0xFF;
+    ram[11] = (inst_r >> 24) & 0xFF;
+
+    ops->step(cpu);
+
+    /* x3 should have new value with bits set */
+    assert(ops->get_reg(cpu, 3) == 0xFFFFFFFF);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_csr_rc(void) {
+    printf("Test: CSR read and clear bits (CSRRC)\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* Set CSR to 0xFFFFFFFF */
+    uint32_t inst_w = 0x340110F3;
+    ram[0] = inst_w & 0xFF;
+    ram[1] = (inst_w >> 8) & 0xFF;
+    ram[2] = (inst_w >> 16) & 0xFF;
+    ram[3] = (inst_w >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->set_reg(cpu, 2, 0xFFFFFFFF);
+    ops->step(cpu);
+
+    /* CSRRC x3, mscratch, x4: clear bits */
+    uint32_t inst_rc = 0x340231F3;
+    ram[4] = inst_rc & 0xFF;
+    ram[5] = (inst_rc >> 8) & 0xFF;
+    ram[6] = (inst_rc >> 16) & 0xFF;
+    ram[7] = (inst_rc >> 24) & 0xFF;
+
+    ops->set_reg(cpu, 4, 0x0F0F0F0F);
+    ops->step(cpu);
+
+    /* x3 should have old value */
+    assert(ops->get_reg(cpu, 3) == 0xFFFFFFFF);
+
+    /* Read CSR again to verify bits were cleared */
+    /* CSRRC x3, mscratch, x0: read only */
+    uint32_t inst_r = 0x340031F3;
+    ram[8] = inst_r & 0xFF;
+    ram[9] = (inst_r >> 8) & 0xFF;
+    ram[10] = (inst_r >> 16) & 0xFF;
+    ram[11] = (inst_r >> 24) & 0xFF;
+
+    ops->step(cpu);
+
+    /* x3 should have new value with bits cleared */
+    assert(ops->get_reg(cpu, 3) == 0xF0F0F0F0);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_csr_immediate(void) {
+    printf("Test: CSR immediate instructions (CSRRWI, CSRRSI, CSRRCI)\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* CSRRWI x1, mscratch, 15: write immediate 15 */
+    uint32_t inst_wi = 0x3407D0F3;
+    ram[0] = inst_wi & 0xFF;
+    ram[1] = (inst_wi >> 8) & 0xFF;
+    ram[2] = (inst_wi >> 16) & 0xFF;
+    ram[3] = (inst_wi >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+
+    assert(ops->get_reg(cpu, 1) == 0);
+
+    /* CSRRSI x2, mscratch, 16: set bit 4 */
+    uint32_t inst_si = 0x34086173;
+    ram[4] = inst_si & 0xFF;
+    ram[5] = (inst_si >> 8) & 0xFF;
+    ram[6] = (inst_si >> 16) & 0xFF;
+    ram[7] = (inst_si >> 24) & 0xFF;
+
+    ops->step(cpu);
+
+    assert(ops->get_reg(cpu, 2) == 15);
+
+    /* CSRRCI x3, mscratch, 1: clear bit 0 */
+    uint32_t inst_ci = 0x3400F1F3;
+    ram[8] = inst_ci & 0xFF;
+    ram[9] = (inst_ci >> 8) & 0xFF;
+    ram[10] = (inst_ci >> 16) & 0xFF;
+    ram[11] = (inst_ci >> 24) & 0xFF;
+
+    ops->step(cpu);
+
+    assert(ops->get_reg(cpu, 3) == 31);  /* 15 | 16 = 31 */
+
+    /* Final CSR value should be 30 (31 with bit 0 cleared) */
+    uint32_t inst_r = 0x34002173;
+    ram[12] = inst_r & 0xFF;
+    ram[13] = (inst_r >> 8) & 0xFF;
+    ram[14] = (inst_r >> 16) & 0xFF;
+    ram[15] = (inst_r >> 24) & 0xFF;
+
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 2) == 30);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_ecall_ebreak(void) {
+    printf("Test: ECALL and EBREAK instructions\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* ECALL: 0x00000073 */
+    uint32_t inst_ecall = 0x00000073;
+    ram[0] = inst_ecall & 0xFF;
+    ram[1] = (inst_ecall >> 8) & 0xFF;
+    ram[2] = (inst_ecall >> 16) & 0xFF;
+    ram[3] = (inst_ecall >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+
+    /* For now, ECALL is treated as NOP - PC should advance */
+    assert(ops->get_pc(cpu) == 4);
+
+    /* EBREAK: 0x00100073 */
+    uint32_t inst_ebreak = 0x00100073;
+    ram[4] = inst_ebreak & 0xFF;
+    ram[5] = (inst_ebreak >> 8) & 0xFF;
+    ram[6] = (inst_ebreak >> 16) & 0xFF;
+    ram[7] = (inst_ebreak >> 24) & 0xFF;
+
+    ops->step(cpu);
+
+    /* EBREAK is also treated as NOP for now */
+    assert(ops->get_pc(cpu) == 8);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_fence(void) {
+    printf("Test: FENCE instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* FENCE: 0x0000000F (simplified encoding) */
+    uint32_t inst_fence = 0x0000000F;
+    ram[0] = inst_fence & 0xFF;
+    ram[1] = (inst_fence >> 8) & 0xFF;
+    ram[2] = (inst_fence >> 16) & 0xFF;
+    ram[3] = (inst_fence >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+
+    /* FENCE is NOP in single-threaded emulator - PC should advance */
+    assert(ops->get_pc(cpu) == 4);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
 int main(void) {
     printf("Running RISC-V CPU structure tests\n\n");
 
@@ -1794,6 +2104,12 @@ int main(void) {
     test_jal();
     test_jalr();
     test_function_call();
+    test_csr_rw();
+    test_csr_rs();
+    test_csr_rc();
+    test_csr_immediate();
+    test_ecall_ebreak();
+    test_fence();
 
     printf("\nAll tests passed!\n");
     return 0;
