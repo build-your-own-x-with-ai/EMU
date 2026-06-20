@@ -480,6 +480,150 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
         case 0xD8: CLR_FLAG(mos, FLAG_D); mos->cycles++; break;  /* CLD */
         case 0xF8: SET_FLAG(mos, FLAG_D); mos->cycles++; break;  /* SED */
 
+        /* ASL - Arithmetic Shift Left */
+        case 0x0A: { /* ASL A */
+            SET_FLAG_COND(mos, FLAG_C, mos->a & 0x80);
+            mos->a <<= 1;
+            update_zn_flags(mos, mos->a);
+            mos->cycles++;
+            break;
+        }
+        case 0x06: { /* ASL zpg */
+            addr = get_address(cpu, ADDR_ZERO_PAGE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            SET_FLAG_COND(mos, FLAG_C, value & 0x80);
+            value <<= 1;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+        case 0x0E: { /* ASL abs */
+            addr = get_address(cpu, ADDR_ABSOLUTE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            SET_FLAG_COND(mos, FLAG_C, value & 0x80);
+            value <<= 1;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+
+        /* LSR - Logical Shift Right */
+        case 0x4A: { /* LSR A */
+            SET_FLAG_COND(mos, FLAG_C, mos->a & 0x01);
+            mos->a >>= 1;
+            update_zn_flags(mos, mos->a);
+            mos->cycles++;
+            break;
+        }
+        case 0x46: { /* LSR zpg */
+            addr = get_address(cpu, ADDR_ZERO_PAGE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            SET_FLAG_COND(mos, FLAG_C, value & 0x01);
+            value >>= 1;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+        case 0x4E: { /* LSR abs */
+            addr = get_address(cpu, ADDR_ABSOLUTE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            SET_FLAG_COND(mos, FLAG_C, value & 0x01);
+            value >>= 1;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+
+        /* ROL - Rotate Left */
+        case 0x2A: { /* ROL A */
+            uint8_t old_carry = GET_FLAG(mos, FLAG_C) ? 1 : 0;
+            SET_FLAG_COND(mos, FLAG_C, mos->a & 0x80);
+            mos->a = (mos->a << 1) | old_carry;
+            update_zn_flags(mos, mos->a);
+            mos->cycles++;
+            break;
+        }
+        case 0x26: { /* ROL zpg */
+            addr = get_address(cpu, ADDR_ZERO_PAGE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint8_t old_carry = GET_FLAG(mos, FLAG_C) ? 1 : 0;
+            SET_FLAG_COND(mos, FLAG_C, value & 0x80);
+            value = (value << 1) | old_carry;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+        case 0x2E: { /* ROL abs */
+            addr = get_address(cpu, ADDR_ABSOLUTE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint8_t old_carry = GET_FLAG(mos, FLAG_C) ? 1 : 0;
+            SET_FLAG_COND(mos, FLAG_C, value & 0x80);
+            value = (value << 1) | old_carry;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+
+        /* ROR - Rotate Right */
+        case 0x6A: { /* ROR A */
+            uint8_t old_carry = GET_FLAG(mos, FLAG_C) ? 1 : 0;
+            SET_FLAG_COND(mos, FLAG_C, mos->a & 0x01);
+            mos->a = (mos->a >> 1) | (old_carry << 7);
+            update_zn_flags(mos, mos->a);
+            mos->cycles++;
+            break;
+        }
+        case 0x66: { /* ROR zpg */
+            addr = get_address(cpu, ADDR_ZERO_PAGE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint8_t old_carry = GET_FLAG(mos, FLAG_C) ? 1 : 0;
+            SET_FLAG_COND(mos, FLAG_C, value & 0x01);
+            value = (value >> 1) | (old_carry << 7);
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+        case 0x6E: { /* ROR abs */
+            addr = get_address(cpu, ADDR_ABSOLUTE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint8_t old_carry = GET_FLAG(mos, FLAG_C) ? 1 : 0;
+            SET_FLAG_COND(mos, FLAG_C, value & 0x01);
+            value = (value >> 1) | (old_carry << 7);
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+
+        /* BIT - Bit Test */
+        case 0x24: { /* BIT zpg */
+            addr = get_address(cpu, ADDR_ZERO_PAGE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint8_t result = mos->a & value;
+            SET_FLAG_COND(mos, FLAG_Z, result == 0);
+            SET_FLAG_COND(mos, FLAG_N, value & 0x80);
+            SET_FLAG_COND(mos, FLAG_V, value & 0x40);
+            mos->cycles++;
+            break;
+        }
+        case 0x2C: { /* BIT abs */
+            addr = get_address(cpu, ADDR_ABSOLUTE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint8_t result = mos->a & value;
+            SET_FLAG_COND(mos, FLAG_Z, result == 0);
+            SET_FLAG_COND(mos, FLAG_N, value & 0x80);
+            SET_FLAG_COND(mos, FLAG_V, value & 0x40);
+            mos->cycles++;
+            break;
+        }
+
         /* RTI - Return from Interrupt */
         case 0x40: {
             mos->p = pop_stack(cpu);
