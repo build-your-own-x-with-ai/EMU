@@ -5,6 +5,7 @@ add_library(emu_core STATIC
     core/interrupt.c
     core/machine.c
     cpu/riscv/riscv32i.c
+    cpu/mcs51/mcs51.c
     devices/uart.c
     devices/timer.c
 )
