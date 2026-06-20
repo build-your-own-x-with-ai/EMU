@@ -10,7 +10,8 @@
       "Bash(ctest *)",
       "Bash(rm -rf build)",
       "Bash(mkdir build *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(./tests/test_riscv)"
     ]
   }
 }

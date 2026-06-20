@@ -58,11 +58,34 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
     /* Increment PC (will be overridden by branches/jumps) */
     rv->pc += 4;
 
-    /* Decode and execute will be implemented in commits 13+ */
-    (void)inst;
+    /* Decode */
+    uint32_t opcode = get_opcode(inst);
+    uint32_t rd = get_rd(inst);
+    uint32_t funct3 = get_funct3(inst);
+    uint32_t rs1 = get_rs1(inst);
+    uint32_t rs2 = get_rs2(inst);
+    uint32_t funct7 = get_funct7(inst);
+
+    /* Execute based on opcode */
+    switch (opcode) {
+        case OPCODE_OP: {
+            /* R-type ALU operations - will implement in commit 14 */
+            (void)rd;
+            (void)funct3;
+            (void)rs1;
+            (void)rs2;
+            (void)funct7;
+            break;
+        }
+
+        default:
+            /* Unknown instruction - treat as NOP for now */
+            break;
+    }
 
     return 1; /* 1 cycle per instruction for now */
 }
+
 
 static uint64_t riscv_get_pc(emu_cpu_t *cpu) {
     if (!cpu || !cpu->arch_data) {

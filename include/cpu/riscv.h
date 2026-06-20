@@ -10,4 +10,41 @@ typedef struct {
     uint32_t pc;        /* Program counter */
 } riscv_cpu_t;
 
+/* Instruction decode helpers */
+static inline uint32_t get_opcode(uint32_t inst) {
+    return inst & 0x7F;
+}
+
+static inline uint32_t get_rd(uint32_t inst) {
+    return (inst >> 7) & 0x1F;
+}
+
+static inline uint32_t get_funct3(uint32_t inst) {
+    return (inst >> 12) & 0x7;
+}
+
+static inline uint32_t get_rs1(uint32_t inst) {
+    return (inst >> 15) & 0x1F;
+}
+
+static inline uint32_t get_rs2(uint32_t inst) {
+    return (inst >> 20) & 0x1F;
+}
+
+static inline uint32_t get_funct7(uint32_t inst) {
+    return (inst >> 25) & 0x7F;
+}
+
+/* Opcodes */
+#define OPCODE_OP       0x33  /* R-type ALU operations */
+#define OPCODE_OP_IMM   0x13  /* I-type ALU operations */
+#define OPCODE_LOAD     0x03  /* Load instructions */
+#define OPCODE_STORE    0x23  /* Store instructions */
+#define OPCODE_BRANCH   0x63  /* Branch instructions */
+#define OPCODE_JAL      0x6F  /* JAL */
+#define OPCODE_JALR     0x67  /* JALR */
+#define OPCODE_LUI      0x37  /* LUI */
+#define OPCODE_AUIPC    0x17  /* AUIPC */
+#define OPCODE_SYSTEM   0x73  /* ECALL, EBREAK, CSR */
+
 #endif

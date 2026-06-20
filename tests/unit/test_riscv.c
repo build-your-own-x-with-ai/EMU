@@ -244,6 +244,78 @@ static void test_fetch_from_different_pc(void) {
     printf("  PASS\n");
 }
 
+static void test_decode_r_type(void) {
+    printf("Test: Decode R-type instruction (ADD)\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    assert(cpu != NULL);
+
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+    assert(ops != NULL);
+
+    /* Create memory bus */
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+
+    /* ADD x3, x1, x2 = 0x002081B3
+     * opcode=0x33 (OP), rd=3, funct3=0, rs1=1, rs2=2, funct7=0 */
+    uint32_t inst = 0x002081B3;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    ops->set_pc(cpu, 0);
+
+    /* Decoder should parse this without crashing */
+    uint32_t cycles = ops->step(cpu);
+    assert(cycles == 1);
+    assert(ops->get_pc(cpu) == 4);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_decode_fields(void) {
+    printf("Test: Instruction field extraction\n");
+
+    /* Test with ADD x5, x10, x15
+     * Format: funct7[31:25] rs2[24:20] rs1[19:15] funct3[14:12] rd[11:7] opcode[6:0]
+     * funct7=0x00, rs2=15, rs1=10, funct3=0, rd=5, opcode=0x33
+     * Binary: 0000000 01111 01010 000 00101 0110011
+     * Hex: 0x00F502B3 */
+    uint32_t inst = 0x00F502B3;
+
+    assert(get_opcode(inst) == 0x33);
+    assert(get_rd(inst) == 5);
+    assert(get_funct3(inst) == 0);
+    assert(get_rs1(inst) == 10);
+    assert(get_rs2(inst) == 15);
+    assert(get_funct7(inst) == 0);
+
+    /* Test with SUB x7, x8, x9
+     * funct7=0x20, rs2=9, rs1=8, funct3=0, rd=7, opcode=0x33
+     * Binary: 0100000 01001 01000 000 00111 0110011
+     * Hex: 0x409403B3 */
+    inst = 0x409403B3;
+
+    assert(get_opcode(inst) == 0x33);
+    assert(get_rd(inst) == 7);
+    assert(get_funct3(inst) == 0);
+    assert(get_rs1(inst) == 8);
+    assert(get_rs2(inst) == 9);
+    assert(get_funct7(inst) == 0x20);
+
+    printf("  PASS\n");
+}
+
 int main(void) {
     printf("Running RISC-V CPU structure tests\n\n");
 
@@ -255,6 +327,8 @@ int main(void) {
     test_all_registers();
     test_instruction_fetch();
     test_fetch_from_different_pc();
+    test_decode_r_type();
+    test_decode_fields();
 
     printf("\nAll tests passed!\n");
     return 0;
