@@ -840,6 +840,407 @@ static uint32_t mcs51_step(emu_cpu_t *cpu) {
             break;
         }
 
+        /* ADD with indirect addressing */
+        case 0x26:  /* ADD A, @R0 */
+        case 0x27: {  /* ADD A, @R1 */
+            uint8_t reg = opcode & 0x01;
+            uint8_t addr = get_register(mcs51, reg);
+            uint8_t value = mcs51->iram[addr];
+            uint16_t result = mcs51->acc + value;
+
+            if (result > 0xFF) {
+                mcs51->psw |= PSW_CY;
+            } else {
+                mcs51->psw &= ~PSW_CY;
+            }
+
+            if (((mcs51->acc & 0x0F) + (value & 0x0F)) > 0x0F) {
+                mcs51->psw |= PSW_AC;
+            } else {
+                mcs51->psw &= ~PSW_AC;
+            }
+
+            if (((mcs51->acc ^ result) & (value ^ result) & 0x80)) {
+                mcs51->psw |= PSW_OV;
+            } else {
+                mcs51->psw &= ~PSW_OV;
+            }
+
+            mcs51->acc = result & 0xFF;
+            update_parity(mcs51);
+            break;
+        }
+
+        /* ADD with register addressing */
+        case 0x28:  /* ADD A, R0 */
+        case 0x29:  /* ADD A, R1 */
+        case 0x2A:  /* ADD A, R2 */
+        case 0x2B:  /* ADD A, R3 */
+        case 0x2C:  /* ADD A, R4 */
+        case 0x2D:  /* ADD A, R5 */
+        case 0x2E:  /* ADD A, R6 */
+        case 0x2F: {  /* ADD A, R7 */
+            uint8_t reg = opcode & 0x07;
+            uint8_t value = get_register(mcs51, reg);
+            uint16_t result = mcs51->acc + value;
+
+            if (result > 0xFF) {
+                mcs51->psw |= PSW_CY;
+            } else {
+                mcs51->psw &= ~PSW_CY;
+            }
+
+            if (((mcs51->acc & 0x0F) + (value & 0x0F)) > 0x0F) {
+                mcs51->psw |= PSW_AC;
+            } else {
+                mcs51->psw &= ~PSW_AC;
+            }
+
+            if (((mcs51->acc ^ result) & (value ^ result) & 0x80)) {
+                mcs51->psw |= PSW_OV;
+            } else {
+                mcs51->psw &= ~PSW_OV;
+            }
+
+            mcs51->acc = result & 0xFF;
+            update_parity(mcs51);
+            break;
+        }
+
+        /* More ANL/ORL/XRL variants with indirect and register addressing */
+        case 0x56:  /* ANL A, @R0 */
+        case 0x57: {  /* ANL A, @R1 */
+            uint8_t reg = opcode & 0x01;
+            uint8_t addr = get_register(mcs51, reg);
+            mcs51->acc &= mcs51->iram[addr];
+            update_parity(mcs51);
+            break;
+        }
+
+        case 0x58:  /* ANL A, R0 */
+        case 0x59:  /* ANL A, R1 */
+        case 0x5A:  /* ANL A, R2 */
+        case 0x5B:  /* ANL A, R3 */
+        case 0x5C:  /* ANL A, R4 */
+        case 0x5D:  /* ANL A, R5 */
+        case 0x5E:  /* ANL A, R6 */
+        case 0x5F: {  /* ANL A, R7 */
+            uint8_t reg = opcode & 0x07;
+            mcs51->acc &= get_register(mcs51, reg);
+            update_parity(mcs51);
+            break;
+        }
+
+        case 0x46:  /* ORL A, @R0 */
+        case 0x47: {  /* ORL A, @R1 */
+            uint8_t reg = opcode & 0x01;
+            uint8_t addr = get_register(mcs51, reg);
+            mcs51->acc |= mcs51->iram[addr];
+            update_parity(mcs51);
+            break;
+        }
+
+        case 0x48:  /* ORL A, R0 */
+        case 0x49:  /* ORL A, R1 */
+        case 0x4A:  /* ORL A, R2 */
+        case 0x4B:  /* ORL A, R3 */
+        case 0x4C:  /* ORL A, R4 */
+        case 0x4D:  /* ORL A, R5 */
+        case 0x4E:  /* ORL A, R6 */
+        case 0x4F: {  /* ORL A, R7 */
+            uint8_t reg = opcode & 0x07;
+            mcs51->acc |= get_register(mcs51, reg);
+            update_parity(mcs51);
+            break;
+        }
+
+        case 0x66:  /* XRL A, @R0 */
+        case 0x67: {  /* XRL A, @R1 */
+            uint8_t reg = opcode & 0x01;
+            uint8_t addr = get_register(mcs51, reg);
+            mcs51->acc ^= mcs51->iram[addr];
+            update_parity(mcs51);
+            break;
+        }
+
+        case 0x68:  /* XRL A, R0 */
+        case 0x69:  /* XRL A, R1 */
+        case 0x6A:  /* XRL A, R2 */
+        case 0x6B:  /* XRL A, R3 */
+        case 0x6C:  /* XRL A, R4 */
+        case 0x6D:  /* XRL A, R5 */
+        case 0x6E:  /* XRL A, R6 */
+        case 0x6F: {  /* XRL A, R7 */
+            uint8_t reg = opcode & 0x07;
+            mcs51->acc ^= get_register(mcs51, reg);
+            update_parity(mcs51);
+            break;
+        }
+
+        /* More MOV variants with indirect addressing */
+        case 0xE6:  /* MOV A, @R0 */
+        case 0xE7: {  /* MOV A, @R1 */
+            uint8_t reg = opcode & 0x01;
+            uint8_t addr = get_register(mcs51, reg);
+            mcs51->acc = mcs51->iram[addr];
+            update_parity(mcs51);
+            break;
+        }
+
+        case 0xF6:  /* MOV @R0, A */
+        case 0xF7: {  /* MOV @R1, A */
+            uint8_t reg = opcode & 0x01;
+            uint8_t addr = get_register(mcs51, reg);
+            mcs51->iram[addr] = mcs51->acc;
+            break;
+        }
+
+        case 0xA6:  /* MOV @R0, direct */
+        case 0xA7: {  /* MOV @R1, direct */
+            uint8_t reg = opcode & 0x01;
+            uint8_t src = fetch_byte(cpu);
+            uint8_t addr = get_register(mcs51, reg);
+            mcs51->iram[addr] = read_direct(mcs51, src);
+            break;
+        }
+
+        case 0x76:  /* MOV @R0, #data */
+        case 0x77: {  /* MOV @R1, #data */
+            uint8_t reg = opcode & 0x01;
+            uint8_t data = fetch_byte(cpu);
+            uint8_t addr = get_register(mcs51, reg);
+            mcs51->iram[addr] = data;
+            break;
+        }
+
+        /* MOV register to/from direct and A */
+        case 0xA9:  /* MOV R1, direct */
+        case 0xAA:  /* MOV R2, direct */
+        case 0xAB:  /* MOV R3, direct */
+        case 0xAC:  /* MOV R4, direct */
+        case 0xAD:  /* MOV R5, direct */
+        case 0xAE:  /* MOV R6, direct */
+        case 0xAF: {  /* MOV R7, direct */
+            uint8_t reg = opcode & 0x07;
+            uint8_t addr = fetch_byte(cpu);
+            set_register(mcs51, reg, read_direct(mcs51, addr));
+            break;
+        }
+
+        case 0x88:  /* MOV direct, R0 */
+        case 0x89:  /* MOV direct, R1 */
+        case 0x8A:  /* MOV direct, R2 */
+        case 0x8B:  /* MOV direct, R3 */
+        case 0x8C:  /* MOV direct, R4 */
+        case 0x8D:  /* MOV direct, R5 */
+        case 0x8E:  /* MOV direct, R6 */
+        case 0x8F: {  /* MOV direct, R7 */
+            uint8_t reg = opcode & 0x07;
+            uint8_t addr = fetch_byte(cpu);
+            write_direct(mcs51, addr, get_register(mcs51, reg));
+            break;
+        }
+
+        case 0xE8:  /* MOV A, R0 */
+        case 0xE9:  /* MOV A, R1 */
+        case 0xEA:  /* MOV A, R2 */
+        case 0xEB:  /* MOV A, R3 */
+        case 0xEC:  /* MOV A, R4 */
+        case 0xED:  /* MOV A, R5 */
+        case 0xEE:  /* MOV A, R6 */
+        case 0xEF: {  /* MOV A, R7 */
+            uint8_t reg = opcode & 0x07;
+            mcs51->acc = get_register(mcs51, reg);
+            update_parity(mcs51);
+            break;
+        }
+
+        case 0xF8:  /* MOV R0, A */
+        case 0xF9:  /* MOV R1, A */
+        case 0xFA:  /* MOV R2, A */
+        case 0xFB:  /* MOV R3, A */
+        case 0xFC:  /* MOV R4, A */
+        case 0xFD:  /* MOV R5, A */
+        case 0xFE:  /* MOV R6, A */
+        case 0xFF: {  /* MOV R7, A */
+            uint8_t reg = opcode & 0x07;
+            set_register(mcs51, reg, mcs51->acc);
+            break;
+        }
+
+        /* More CJNE variants */
+        case 0xB5: {  /* CJNE A, direct, rel */
+            uint8_t addr = fetch_byte(cpu);
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            uint8_t value = read_direct(mcs51, addr);
+            if (mcs51->acc < value) {
+                mcs51->psw |= PSW_CY;
+            } else {
+                mcs51->psw &= ~PSW_CY;
+            }
+            if (mcs51->acc != value) {
+                mcs51->pc += offset;
+            }
+            break;
+        }
+
+        case 0xB6:  /* CJNE @R0, #data, rel */
+        case 0xB7: {  /* CJNE @R1, #data, rel */
+            uint8_t reg = opcode & 0x01;
+            uint8_t data = fetch_byte(cpu);
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            uint8_t addr = get_register(mcs51, reg);
+            uint8_t value = mcs51->iram[addr];
+            if (value < data) {
+                mcs51->psw |= PSW_CY;
+            } else {
+                mcs51->psw &= ~PSW_CY;
+            }
+            if (value != data) {
+                mcs51->pc += offset;
+            }
+            break;
+        }
+
+        case 0xB8:  /* CJNE R0, #data, rel */
+        case 0xB9:  /* CJNE R1, #data, rel */
+        case 0xBA:  /* CJNE R2, #data, rel */
+        case 0xBB:  /* CJNE R3, #data, rel */
+        case 0xBC:  /* CJNE R4, #data, rel */
+        case 0xBD:  /* CJNE R5, #data, rel */
+        case 0xBE:  /* CJNE R6, #data, rel */
+        case 0xBF: {  /* CJNE R7, #data, rel */
+            uint8_t reg = opcode & 0x07;
+            uint8_t data = fetch_byte(cpu);
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            uint8_t value = get_register(mcs51, reg);
+            if (value < data) {
+                mcs51->psw |= PSW_CY;
+            } else {
+                mcs51->psw &= ~PSW_CY;
+            }
+            if (value != data) {
+                mcs51->pc += offset;
+            }
+            break;
+        }
+
+        /* More DJNZ variants */
+        case 0xD8:  /* DJNZ R0, rel */
+        case 0xD9:  /* DJNZ R1, rel */
+        case 0xDA:  /* DJNZ R2, rel */
+        case 0xDB:  /* DJNZ R3, rel */
+        case 0xDC:  /* DJNZ R4, rel */
+        case 0xDD:  /* DJNZ R5, rel */
+        case 0xDE:  /* DJNZ R6, rel */
+        case 0xDF: {  /* DJNZ R7, rel */
+            uint8_t reg = opcode & 0x07;
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            uint8_t value = get_register(mcs51, reg);
+            value--;
+            set_register(mcs51, reg, value);
+            if (value != 0) {
+                mcs51->pc += offset;
+            }
+            break;
+        }
+
+        /* RETI - Return from interrupt */
+        case 0x32: {  /* RETI */
+            uint8_t high = pop_stack(mcs51);
+            uint8_t low = pop_stack(mcs51);
+            mcs51->pc = (high << 8) | low;
+            /* TODO: Re-enable interrupts if needed */
+            break;
+        }
+
+        /* Bit logic operations */
+        case 0x82: {  /* ANL C, bit */
+            uint8_t bit = fetch_byte(cpu);
+            bool bit_value;
+            if (bit < 0x80) {
+                uint8_t byte_addr = 0x20 + (bit >> 3);
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (mcs51->iram[byte_addr] >> bit_pos) & 1;
+            } else {
+                uint8_t byte_addr = bit & 0xF8;
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (read_direct(mcs51, byte_addr) >> bit_pos) & 1;
+            }
+            if (!(mcs51->psw & PSW_CY) || !bit_value) {
+                mcs51->psw &= ~PSW_CY;
+            }
+            break;
+        }
+
+        case 0xB0: {  /* ANL C, /bit */
+            uint8_t bit = fetch_byte(cpu);
+            bool bit_value;
+            if (bit < 0x80) {
+                uint8_t byte_addr = 0x20 + (bit >> 3);
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (mcs51->iram[byte_addr] >> bit_pos) & 1;
+            } else {
+                uint8_t byte_addr = bit & 0xF8;
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (read_direct(mcs51, byte_addr) >> bit_pos) & 1;
+            }
+            if (!(mcs51->psw & PSW_CY) || bit_value) {
+                mcs51->psw &= ~PSW_CY;
+            }
+            break;
+        }
+
+        case 0x72: {  /* ORL C, bit */
+            uint8_t bit = fetch_byte(cpu);
+            bool bit_value;
+            if (bit < 0x80) {
+                uint8_t byte_addr = 0x20 + (bit >> 3);
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (mcs51->iram[byte_addr] >> bit_pos) & 1;
+            } else {
+                uint8_t byte_addr = bit & 0xF8;
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (read_direct(mcs51, byte_addr) >> bit_pos) & 1;
+            }
+            if ((mcs51->psw & PSW_CY) || bit_value) {
+                mcs51->psw |= PSW_CY;
+            }
+            break;
+        }
+
+        case 0xA0: {  /* ORL C, /bit */
+            uint8_t bit = fetch_byte(cpu);
+            bool bit_value;
+            if (bit < 0x80) {
+                uint8_t byte_addr = 0x20 + (bit >> 3);
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (mcs51->iram[byte_addr] >> bit_pos) & 1;
+            } else {
+                uint8_t byte_addr = bit & 0xF8;
+                uint8_t bit_pos = bit & 0x07;
+                bit_value = (read_direct(mcs51, byte_addr) >> bit_pos) & 1;
+            }
+            if ((mcs51->psw & PSW_CY) || !bit_value) {
+                mcs51->psw |= PSW_CY;
+            }
+            break;
+        }
+
+        /* CLR/SETB C - Clear/set carry */
+        case 0xC3:  /* CLR C */
+            mcs51->psw &= ~PSW_CY;
+            break;
+
+        case 0xD3:  /* SETB C */
+            mcs51->psw |= PSW_CY;
+            break;
+
+        /* CPL C - Complement carry */
+        case 0xB3:  /* CPL C */
+            mcs51->psw ^= PSW_CY;
+            break;
+
         default:
             /* Unknown instruction - treat as NOP for now */
             break;
