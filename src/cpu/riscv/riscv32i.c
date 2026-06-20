@@ -235,8 +235,35 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
         }
 
         case OPCODE_BRANCH: {
-            /* Branch instructions - will implement in commit 21 */
-            (void)imm_b;
+            /* Branch instructions: BEQ, BNE, BLT, BGE, BLTU, BGEU */
+            uint32_t src1 = (rs1 == 0) ? 0 : rv->regs[rs1];
+            uint32_t src2 = (rs2 == 0) ? 0 : rv->regs[rs2];
+            bool taken = false;
+
+            if (funct3 == 0x0) {
+                /* BEQ - branch if equal */
+                taken = (src1 == src2);
+            } else if (funct3 == 0x1) {
+                /* BNE - branch if not equal */
+                taken = (src1 != src2);
+            } else if (funct3 == 0x4) {
+                /* BLT - branch if less than (signed) */
+                taken = ((int32_t)src1 < (int32_t)src2);
+            } else if (funct3 == 0x5) {
+                /* BGE - branch if greater or equal (signed) */
+                taken = ((int32_t)src1 >= (int32_t)src2);
+            } else if (funct3 == 0x6) {
+                /* BLTU - branch if less than (unsigned) */
+                taken = (src1 < src2);
+            } else if (funct3 == 0x7) {
+                /* BGEU - branch if greater or equal (unsigned) */
+                taken = (src1 >= src2);
+            }
+
+            if (taken) {
+                /* Branch taken: PC = PC - 4 + offset (PC already incremented) */
+                rv->pc = (rv->pc - 4) + (uint32_t)imm_b;
+            }
             break;
         }
 

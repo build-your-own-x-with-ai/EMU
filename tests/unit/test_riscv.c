@@ -1376,6 +1376,259 @@ static void test_decode_branch_instruction(void) {
     printf("  PASS\n");
 }
 
+static void test_branch_beq(void) {
+    printf("Test: BEQ (branch if equal) instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* BEQ x1, x2, 8: branch taken if x1 == x2 */
+    uint32_t inst = 0x00208463;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->set_reg(cpu, 1, 5);
+    ops->set_reg(cpu, 2, 5);  /* Equal */
+
+    ops->step(cpu);
+    assert(ops->get_pc(cpu) == 8);  /* Branch taken */
+
+    /* Test branch not taken */
+    ops->set_pc(cpu, 0);
+    ops->set_reg(cpu, 1, 5);
+    ops->set_reg(cpu, 2, 10);  /* Not equal */
+
+    ops->step(cpu);
+    assert(ops->get_pc(cpu) == 4);  /* Branch not taken */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_branch_bne(void) {
+    printf("Test: BNE (branch if not equal) instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* BNE x1, x2, 12 */
+    uint32_t inst = 0x00209663;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->set_reg(cpu, 1, 5);
+    ops->set_reg(cpu, 2, 10);  /* Not equal */
+
+    ops->step(cpu);
+    assert(ops->get_pc(cpu) == 12);  /* Branch taken */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_branch_blt(void) {
+    printf("Test: BLT (branch if less than signed) instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* BLT x1, x2, 8 */
+    uint32_t inst = 0x0020C463;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->set_reg(cpu, 1, (uint32_t)-5);  /* -5 signed */
+    ops->set_reg(cpu, 2, 10);
+
+    ops->step(cpu);
+    assert(ops->get_pc(cpu) == 8);  /* Branch taken: -5 < 10 */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_branch_bge(void) {
+    printf("Test: BGE (branch if greater or equal signed) instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* BGE x1, x2, 8 */
+    uint32_t inst = 0x0020D463;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->set_reg(cpu, 1, 10);
+    ops->set_reg(cpu, 2, 5);
+
+    ops->step(cpu);
+    assert(ops->get_pc(cpu) == 8);  /* Branch taken: 10 >= 5 */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_branch_bltu(void) {
+    printf("Test: BLTU (branch if less than unsigned) instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* BLTU x1, x2, 8 */
+    uint32_t inst = 0x0020E463;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->set_reg(cpu, 1, 5);
+    ops->set_reg(cpu, 2, (uint32_t)-1);  /* Large unsigned */
+
+    ops->step(cpu);
+    assert(ops->get_pc(cpu) == 8);  /* Branch taken: 5 < 0xFFFFFFFF */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_branch_bgeu(void) {
+    printf("Test: BGEU (branch if greater or equal unsigned) instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* BGEU x1, x2, 8 */
+    uint32_t inst = 0x0020F463;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->set_reg(cpu, 1, (uint32_t)-1);  /* 0xFFFFFFFF unsigned */
+    ops->set_reg(cpu, 2, 100);
+
+    ops->step(cpu);
+    assert(ops->get_pc(cpu) == 8);  /* Branch taken: 0xFFFFFFFF >= 100 */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_branch_backward(void) {
+    printf("Test: Backward branch (negative offset)\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* BEQ x1, x2, -4 (offset 0xFFC) */
+    uint32_t inst = 0xFE208EE3;
+    ram[0x10] = inst & 0xFF;
+    ram[0x11] = (inst >> 8) & 0xFF;
+    ram[0x12] = (inst >> 16) & 0xFF;
+    ram[0x13] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0x10);
+    ops->set_reg(cpu, 1, 5);
+    ops->set_reg(cpu, 2, 5);  /* Equal */
+
+    ops->step(cpu);
+    assert(ops->get_pc(cpu) == 0x0C);  /* 0x10 + (-4) = 0x0C */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
 int main(void) {
     printf("Running RISC-V CPU structure tests\n\n");
 
@@ -1415,6 +1668,13 @@ int main(void) {
     test_lui_auipc_combo();
     test_decode_b_immediate();
     test_decode_branch_instruction();
+    test_branch_beq();
+    test_branch_bne();
+    test_branch_blt();
+    test_branch_bge();
+    test_branch_bltu();
+    test_branch_bgeu();
+    test_branch_backward();
 
     printf("\nAll tests passed!\n");
     return 0;
