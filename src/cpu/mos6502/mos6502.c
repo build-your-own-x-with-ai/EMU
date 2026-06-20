@@ -215,6 +215,295 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
         /* NOP */
         case 0xEA: mos->cycles++; break;
 
+        /* ADC - Add with Carry */
+        case 0x69: { /* ADC #imm */
+            uint8_t value = fetch_byte(cpu);
+            uint16_t result = mos->a + value + (GET_FLAG(mos, FLAG_C) ? 1 : 0);
+            SET_FLAG_COND(mos, FLAG_C, result > 0xFF);
+            SET_FLAG_COND(mos, FLAG_V, (~(mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            break;
+        }
+        case 0x65: { /* ADC zpg */
+            addr = get_address(cpu, ADDR_ZERO_PAGE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a + value + (GET_FLAG(mos, FLAG_C) ? 1 : 0);
+            SET_FLAG_COND(mos, FLAG_C, result > 0xFF);
+            SET_FLAG_COND(mos, FLAG_V, (~(mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles++;
+            break;
+        }
+        case 0x6D: { /* ADC abs */
+            addr = get_address(cpu, ADDR_ABSOLUTE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a + value + (GET_FLAG(mos, FLAG_C) ? 1 : 0);
+            SET_FLAG_COND(mos, FLAG_C, result > 0xFF);
+            SET_FLAG_COND(mos, FLAG_V, (~(mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles++;
+            break;
+        }
+
+        /* SBC - Subtract with Carry */
+        case 0xE9: { /* SBC #imm */
+            uint8_t value = fetch_byte(cpu);
+            uint16_t result = mos->a - value - (GET_FLAG(mos, FLAG_C) ? 0 : 1);
+            SET_FLAG_COND(mos, FLAG_C, result < 0x100);
+            SET_FLAG_COND(mos, FLAG_V, ((mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            break;
+        }
+
+        /* AND - Logical AND */
+        case 0x29: mos->a &= fetch_byte(cpu); update_zn_flags(mos, mos->a); break;  /* AND #imm */
+        case 0x25: mos->a &= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ZERO_PAGE, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+        case 0x2D: mos->a &= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ABSOLUTE, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+
+        /* ORA - Logical OR */
+        case 0x09: mos->a |= fetch_byte(cpu); update_zn_flags(mos, mos->a); break;  /* ORA #imm */
+        case 0x05: mos->a |= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ZERO_PAGE, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+        case 0x0D: mos->a |= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ABSOLUTE, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+
+        /* EOR - Exclusive OR */
+        case 0x49: mos->a ^= fetch_byte(cpu); update_zn_flags(mos, mos->a); break;  /* EOR #imm */
+        case 0x45: mos->a ^= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ZERO_PAGE, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+        case 0x4D: mos->a ^= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ABSOLUTE, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+
+        /* CMP - Compare Accumulator */
+        case 0xC9: { /* CMP #imm */
+            uint8_t value = fetch_byte(cpu);
+            uint16_t result = mos->a - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->a >= value);
+            update_zn_flags(mos, result & 0xFF);
+            break;
+        }
+        case 0xC5: { /* CMP zpg */
+            uint8_t value = emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ZERO_PAGE, NULL));
+            uint16_t result = mos->a - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->a >= value);
+            update_zn_flags(mos, result & 0xFF);
+            mos->cycles++;
+            break;
+        }
+        case 0xCD: { /* CMP abs */
+            uint8_t value = emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ABSOLUTE, NULL));
+            uint16_t result = mos->a - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->a >= value);
+            update_zn_flags(mos, result & 0xFF);
+            mos->cycles++;
+            break;
+        }
+
+        /* CPX - Compare X Register */
+        case 0xE0: { /* CPX #imm */
+            uint8_t value = fetch_byte(cpu);
+            uint16_t result = mos->x - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->x >= value);
+            update_zn_flags(mos, result & 0xFF);
+            break;
+        }
+        case 0xE4: { /* CPX zpg */
+            uint8_t value = emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ZERO_PAGE, NULL));
+            uint16_t result = mos->x - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->x >= value);
+            update_zn_flags(mos, result & 0xFF);
+            mos->cycles++;
+            break;
+        }
+
+        /* CPY - Compare Y Register */
+        case 0xC0: { /* CPY #imm */
+            uint8_t value = fetch_byte(cpu);
+            uint16_t result = mos->y - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->y >= value);
+            update_zn_flags(mos, result & 0xFF);
+            break;
+        }
+        case 0xC4: { /* CPY zpg */
+            uint8_t value = emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ZERO_PAGE, NULL));
+            uint16_t result = mos->y - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->y >= value);
+            update_zn_flags(mos, result & 0xFF);
+            mos->cycles++;
+            break;
+        }
+
+        /* INC - Increment Memory */
+        case 0xE6: { /* INC zpg */
+            addr = get_address(cpu, ADDR_ZERO_PAGE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            value++;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+        case 0xEE: { /* INC abs */
+            addr = get_address(cpu, ADDR_ABSOLUTE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            value++;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+
+        /* DEC - Decrement Memory */
+        case 0xC6: { /* DEC zpg */
+            addr = get_address(cpu, ADDR_ZERO_PAGE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            value--;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+        case 0xCE: { /* DEC abs */
+            addr = get_address(cpu, ADDR_ABSOLUTE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            value--;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+
+        /* INX, INY, DEX, DEY */
+        case 0xE8: mos->x++; update_zn_flags(mos, mos->x); mos->cycles++; break;  /* INX */
+        case 0xC8: mos->y++; update_zn_flags(mos, mos->y); mos->cycles++; break;  /* INY */
+        case 0xCA: mos->x--; update_zn_flags(mos, mos->x); mos->cycles++; break;  /* DEX */
+        case 0x88: mos->y--; update_zn_flags(mos, mos->y); mos->cycles++; break;  /* DEY */
+
+        /* Branch Instructions */
+        case 0x90: { /* BCC - Branch if Carry Clear */
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            if (!GET_FLAG(mos, FLAG_C)) {
+                mos->pc += offset;
+                mos->cycles++;
+            }
+            break;
+        }
+        case 0xB0: { /* BCS - Branch if Carry Set */
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            if (GET_FLAG(mos, FLAG_C)) {
+                mos->pc += offset;
+                mos->cycles++;
+            }
+            break;
+        }
+        case 0xF0: { /* BEQ - Branch if Equal (Z set) */
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            if (GET_FLAG(mos, FLAG_Z)) {
+                mos->pc += offset;
+                mos->cycles++;
+            }
+            break;
+        }
+        case 0xD0: { /* BNE - Branch if Not Equal (Z clear) */
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            if (!GET_FLAG(mos, FLAG_Z)) {
+                mos->pc += offset;
+                mos->cycles++;
+            }
+            break;
+        }
+        case 0x30: { /* BMI - Branch if Minus (N set) */
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            if (GET_FLAG(mos, FLAG_N)) {
+                mos->pc += offset;
+                mos->cycles++;
+            }
+            break;
+        }
+        case 0x10: { /* BPL - Branch if Plus (N clear) */
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            if (!GET_FLAG(mos, FLAG_N)) {
+                mos->pc += offset;
+                mos->cycles++;
+            }
+            break;
+        }
+        case 0x50: { /* BVC - Branch if Overflow Clear */
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            if (!GET_FLAG(mos, FLAG_V)) {
+                mos->pc += offset;
+                mos->cycles++;
+            }
+            break;
+        }
+        case 0x70: { /* BVS - Branch if Overflow Set */
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            if (GET_FLAG(mos, FLAG_V)) {
+                mos->pc += offset;
+                mos->cycles++;
+            }
+            break;
+        }
+
+        /* Jump and Subroutine */
+        case 0x4C: { /* JMP abs */
+            mos->pc = fetch_word(cpu);
+            break;
+        }
+        case 0x6C: { /* JMP ind */
+            mos->pc = get_address(cpu, ADDR_INDIRECT, NULL);
+            break;
+        }
+        case 0x20: { /* JSR - Jump to Subroutine */
+            uint16_t target = fetch_word(cpu);
+            uint16_t return_addr = mos->pc - 1;
+            push_stack(cpu, (return_addr >> 8) & 0xFF);
+            push_stack(cpu, return_addr & 0xFF);
+            mos->pc = target;
+            mos->cycles++;
+            break;
+        }
+        case 0x60: { /* RTS - Return from Subroutine */
+            uint8_t lo = pop_stack(cpu);
+            uint8_t hi = pop_stack(cpu);
+            mos->pc = ((hi << 8) | lo) + 1;
+            mos->cycles += 3;
+            break;
+        }
+
+        /* Flag Instructions */
+        case 0x18: CLR_FLAG(mos, FLAG_C); mos->cycles++; break;  /* CLC */
+        case 0x38: SET_FLAG(mos, FLAG_C); mos->cycles++; break;  /* SEC */
+        case 0x58: CLR_FLAG(mos, FLAG_I); mos->cycles++; break;  /* CLI */
+        case 0x78: SET_FLAG(mos, FLAG_I); mos->cycles++; break;  /* SEI */
+        case 0xB8: CLR_FLAG(mos, FLAG_V); mos->cycles++; break;  /* CLV */
+        case 0xD8: CLR_FLAG(mos, FLAG_D); mos->cycles++; break;  /* CLD */
+        case 0xF8: SET_FLAG(mos, FLAG_D); mos->cycles++; break;  /* SED */
+
+        /* RTI - Return from Interrupt */
+        case 0x40: {
+            mos->p = pop_stack(cpu);
+            mos->p |= FLAG_U;
+            mos->p &= ~FLAG_B;
+            uint8_t lo = pop_stack(cpu);
+            uint8_t hi = pop_stack(cpu);
+            mos->pc = (hi << 8) | lo;
+            mos->cycles += 3;
+            break;
+        }
+
+        /* BRK - Break */
+        case 0x00: {
+            mos->pc++;
+            push_stack(cpu, (mos->pc >> 8) & 0xFF);
+            push_stack(cpu, mos->pc & 0xFF);
+            push_stack(cpu, mos->p | FLAG_B | FLAG_U);
+            SET_FLAG(mos, FLAG_I);
+            mos->pc = read_word(cpu, VECTOR_IRQ);
+            mos->cycles += 4;
+            break;
+        }
+
         default:
             /* Unknown opcode - treat as NOP */
             mos->cycles++;
