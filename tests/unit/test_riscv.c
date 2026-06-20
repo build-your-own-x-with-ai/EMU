@@ -1629,6 +1629,122 @@ static void test_branch_backward(void) {
     printf("  PASS\n");
 }
 
+static void test_jal(void) {
+    printf("Test: JAL (jump and link) instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* JAL x1, 20: jump to PC+20, save return address in x1 */
+    uint32_t inst = 0x014000EF;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+
+    assert(ops->get_pc(cpu) == 20);     /* Jump target */
+    assert(ops->get_reg(cpu, 1) == 4);  /* Return address */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_jalr(void) {
+    printf("Test: JALR (jump and link register) instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* JALR x1, 8(x2): jump to x2+8, save return address in x1 */
+    uint32_t inst = 0x008100E7;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->set_reg(cpu, 2, 0x100);
+
+    ops->step(cpu);
+
+    assert(ops->get_pc(cpu) == 0x108);  /* x2 + 8 */
+    assert(ops->get_reg(cpu, 1) == 4);  /* Return address */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_function_call(void) {
+    printf("Test: Function call pattern (JAL + JALR)\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* JAL x1, 100: call function */
+    uint32_t inst_jal = 0x064000EF;
+    ram[0] = inst_jal & 0xFF;
+    ram[1] = (inst_jal >> 8) & 0xFF;
+    ram[2] = (inst_jal >> 16) & 0xFF;
+    ram[3] = (inst_jal >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+
+    uint32_t saved_ra = ops->get_reg(cpu, 1);
+    assert(saved_ra == 4);
+    assert(ops->get_pc(cpu) == 100);
+
+    /* JALR x0, 0(x1): return from function */
+    uint32_t inst_ret = 0x00008067;
+    ram[100] = inst_ret & 0xFF;
+    ram[101] = (inst_ret >> 8) & 0xFF;
+    ram[102] = (inst_ret >> 16) & 0xFF;
+    ram[103] = (inst_ret >> 24) & 0xFF;
+
+    ops->step(cpu);
+
+    assert(ops->get_pc(cpu) == 4);  /* Returned to caller */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
 int main(void) {
     printf("Running RISC-V CPU structure tests\n\n");
 
@@ -1675,6 +1791,9 @@ int main(void) {
     test_branch_bltu();
     test_branch_bgeu();
     test_branch_backward();
+    test_jal();
+    test_jalr();
+    test_function_call();
 
     printf("\nAll tests passed!\n");
     return 0;

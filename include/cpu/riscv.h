@@ -61,6 +61,15 @@ static inline int32_t get_imm_b(uint32_t inst) {
     return imm;
 }
 
+/* J-type immediate: sign-extend bits [31|19:12|20|30:21] << 1 */
+static inline int32_t get_imm_j(uint32_t inst) {
+    int32_t imm = ((int32_t)(inst & 0x80000000) >> 11) |  /* imm[20] */
+                  (inst & 0xFF000) |                        /* imm[19:12] */
+                  ((inst >> 9) & 0x800) |                   /* imm[11] */
+                  ((inst >> 20) & 0x7FE);                   /* imm[10:1] */
+    return imm;
+}
+
 /* Opcodes */
 #define OPCODE_OP       0x33  /* R-type ALU operations */
 #define OPCODE_OP_IMM   0x13  /* I-type ALU operations */

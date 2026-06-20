@@ -69,6 +69,7 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
     int32_t imm_s = get_imm_s(inst);
     uint32_t imm_u = get_imm_u(inst);
     int32_t imm_b = get_imm_b(inst);
+    int32_t imm_j = get_imm_j(inst);
 
     /* Execute based on opcode */
     switch (opcode) {
@@ -263,6 +264,31 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
             if (taken) {
                 /* Branch taken: PC = PC - 4 + offset (PC already incremented) */
                 rv->pc = (rv->pc - 4) + (uint32_t)imm_b;
+            }
+            break;
+        }
+
+        case OPCODE_JAL: {
+            /* JAL - jump and link */
+            uint32_t return_addr = rv->pc;  /* PC already incremented */
+            rv->pc = (rv->pc - 4) + (uint32_t)imm_j;
+
+            if (rd != 0) {
+                rv->regs[rd] = return_addr;
+            }
+            break;
+        }
+
+        case OPCODE_JALR: {
+            /* JALR - jump and link register */
+            uint32_t base = (rs1 == 0) ? 0 : rv->regs[rs1];
+            uint32_t target = (base + (uint32_t)imm_i) & ~1;  /* Clear LSB */
+            uint32_t return_addr = rv->pc;  /* PC already incremented */
+
+            rv->pc = target;
+
+            if (rd != 0) {
+                rv->regs[rd] = return_addr;
             }
             break;
         }
