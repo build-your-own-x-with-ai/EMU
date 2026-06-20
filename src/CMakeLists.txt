@@ -4,6 +4,7 @@ add_library(emu_core STATIC
     core/device.c
     core/interrupt.c
     core/machine.c
+    core/gdb_server.c
     cpu/riscv/riscv32i.c
     cpu/mcs51/mcs51.c
     devices/uart.c
