@@ -290,6 +290,249 @@ static uint32_t mcs51_step(emu_cpu_t *cpu) {
             break;
         }
 
+        /* ANL - Logical AND */
+        case 0x54: {  /* ANL A, #data */
+            uint8_t data = fetch_byte(cpu);
+            mcs51->acc &= data;
+            update_parity(mcs51);
+            break;
+        }
+
+        case 0x55: {  /* ANL A, direct */
+            uint8_t addr = fetch_byte(cpu);
+            uint8_t data = read_direct(mcs51, addr);
+            mcs51->acc &= data;
+            update_parity(mcs51);
+            break;
+        }
+
+        /* ORL - Logical OR */
+        case 0x44: {  /* ORL A, #data */
+            uint8_t data = fetch_byte(cpu);
+            mcs51->acc |= data;
+            update_parity(mcs51);
+            break;
+        }
+
+        case 0x45: {  /* ORL A, direct */
+            uint8_t addr = fetch_byte(cpu);
+            uint8_t data = read_direct(mcs51, addr);
+            mcs51->acc |= data;
+            update_parity(mcs51);
+            break;
+        }
+
+        /* XRL - Logical XOR */
+        case 0x64: {  /* XRL A, #data */
+            uint8_t data = fetch_byte(cpu);
+            mcs51->acc ^= data;
+            update_parity(mcs51);
+            break;
+        }
+
+        case 0x65: {  /* XRL A, direct */
+            uint8_t addr = fetch_byte(cpu);
+            uint8_t data = read_direct(mcs51, addr);
+            mcs51->acc ^= data;
+            update_parity(mcs51);
+            break;
+        }
+
+        /* CPL - Complement */
+        case 0xF4:  /* CPL A */
+            mcs51->acc = ~mcs51->acc;
+            update_parity(mcs51);
+            break;
+
+        /* CLR - Clear */
+        case 0xE4:  /* CLR A */
+            mcs51->acc = 0;
+            update_parity(mcs51);
+            break;
+
+        /* SUBB - Subtract with borrow */
+        case 0x94: {  /* SUBB A, #data */
+            uint8_t data = fetch_byte(cpu);
+            uint16_t result = mcs51->acc - data - ((mcs51->psw & PSW_CY) ? 1 : 0);
+
+            /* Set carry flag */
+            if (result > 0xFF) {
+                mcs51->psw |= PSW_CY;
+            } else {
+                mcs51->psw &= ~PSW_CY;
+            }
+
+            /* Set auxiliary carry */
+            if (((mcs51->acc & 0x0F) - (data & 0x0F) - ((mcs51->psw & PSW_CY) ? 1 : 0)) < 0) {
+                mcs51->psw |= PSW_AC;
+            } else {
+                mcs51->psw &= ~PSW_AC;
+            }
+
+            /* Set overflow flag */
+            uint8_t old_acc = mcs51->acc;
+            mcs51->acc = result & 0xFF;
+            if (((old_acc ^ data) & (old_acc ^ mcs51->acc) & 0x80)) {
+                mcs51->psw |= PSW_OV;
+            } else {
+                mcs51->psw &= ~PSW_OV;
+            }
+
+            update_parity(mcs51);
+            break;
+        }
+
+        /* MUL - Multiply */
+        case 0xA4: {  /* MUL AB */
+            uint16_t result = mcs51->acc * mcs51->b;
+            mcs51->acc = result & 0xFF;
+            mcs51->b = (result >> 8) & 0xFF;
+
+            mcs51->psw &= ~PSW_CY;  /* CY always cleared */
+            if (result > 0xFF) {
+                mcs51->psw |= PSW_OV;  /* OV set if result > 255 */
+            } else {
+                mcs51->psw &= ~PSW_OV;
+            }
+
+            update_parity(mcs51);
+            break;
+        }
+
+        /* DIV - Divide */
+        case 0x84: {  /* DIV AB */
+            if (mcs51->b == 0) {
+                /* Division by zero - set OV, result undefined */
+                mcs51->psw |= PSW_OV;
+                mcs51->psw &= ~PSW_CY;
+            } else {
+                uint8_t quotient = mcs51->acc / mcs51->b;
+                uint8_t remainder = mcs51->acc % mcs51->b;
+                mcs51->acc = quotient;
+                mcs51->b = remainder;
+                mcs51->psw &= ~(PSW_CY | PSW_OV);
+            }
+            update_parity(mcs51);
+            break;
+        }
+
+        /* RR - Rotate right */
+        case 0x03: {  /* RR A */
+            uint8_t bit0 = mcs51->acc & 0x01;
+            mcs51->acc = (mcs51->acc >> 1) | (bit0 << 7);
+            update_parity(mcs51);
+            break;
+        }
+
+        /* RL - Rotate left */
+        case 0x23: {  /* RL A */
+            uint8_t bit7 = (mcs51->acc & 0x80) >> 7;
+            mcs51->acc = (mcs51->acc << 1) | bit7;
+            update_parity(mcs51);
+            break;
+        }
+
+        /* RRC - Rotate right through carry */
+        case 0x13: {  /* RRC A */
+            uint8_t bit0 = mcs51->acc & 0x01;
+            uint8_t carry = (mcs51->psw & PSW_CY) ? 1 : 0;
+            mcs51->acc = (mcs51->acc >> 1) | (carry << 7);
+            if (bit0) {
+                mcs51->psw |= PSW_CY;
+            } else {
+                mcs51->psw &= ~PSW_CY;
+            }
+            update_parity(mcs51);
+            break;
+        }
+
+        /* RLC - Rotate left through carry */
+        case 0x33: {  /* RLC A */
+            uint8_t bit7 = (mcs51->acc & 0x80) ? 1 : 0;
+            uint8_t carry = (mcs51->psw & PSW_CY) ? 1 : 0;
+            mcs51->acc = (mcs51->acc << 1) | carry;
+            if (bit7) {
+                mcs51->psw |= PSW_CY;
+            } else {
+                mcs51->psw &= ~PSW_CY;
+            }
+            update_parity(mcs51);
+            break;
+        }
+
+        /* SWAP - Swap nibbles */
+        case 0xC4: {  /* SWAP A */
+            uint8_t hi = (mcs51->acc & 0xF0) >> 4;
+            uint8_t lo = (mcs51->acc & 0x0F) << 4;
+            mcs51->acc = hi | lo;
+            update_parity(mcs51);
+            break;
+        }
+
+        /* JZ - Jump if A is zero */
+        case 0x60: {  /* JZ rel */
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            if (mcs51->acc == 0) {
+                mcs51->pc += offset;
+            }
+            break;
+        }
+
+        /* JNZ - Jump if A is not zero */
+        case 0x70: {  /* JNZ rel */
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            if (mcs51->acc != 0) {
+                mcs51->pc += offset;
+            }
+            break;
+        }
+
+        /* CJNE - Compare and jump if not equal */
+        case 0xB4: {  /* CJNE A, #data, rel */
+            uint8_t data = fetch_byte(cpu);
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            if (mcs51->acc < data) {
+                mcs51->psw |= PSW_CY;
+            } else {
+                mcs51->psw &= ~PSW_CY;
+            }
+            if (mcs51->acc != data) {
+                mcs51->pc += offset;
+            }
+            break;
+        }
+
+        /* DJNZ - Decrement and jump if not zero */
+        case 0xD5: {  /* DJNZ direct, rel */
+            uint8_t addr = fetch_byte(cpu);
+            int8_t offset = (int8_t)fetch_byte(cpu);
+            uint8_t value = read_direct(mcs51, addr);
+            value--;
+            write_direct(mcs51, addr, value);
+            if (value != 0) {
+                mcs51->pc += offset;
+            }
+            break;
+        }
+
+        /* CALL/RET */
+        case 0x12: {  /* LCALL addr16 */
+            uint8_t high = fetch_byte(cpu);
+            uint8_t low = fetch_byte(cpu);
+            /* Push PC onto stack */
+            push_stack(mcs51, mcs51->pc & 0xFF);
+            push_stack(mcs51, (mcs51->pc >> 8) & 0xFF);
+            mcs51->pc = (high << 8) | low;
+            break;
+        }
+
+        case 0x22: {  /* RET */
+            uint8_t high = pop_stack(mcs51);
+            uint8_t low = pop_stack(mcs51);
+            mcs51->pc = (high << 8) | low;
+            break;
+        }
+
         default:
             /* Unknown instruction - treat as NOP for now */
             break;
