@@ -163,6 +163,38 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
             break;
         }
 
+        case OPCODE_LOAD: {
+            /* Load instructions: LB, LH, LW, LBU, LHU */
+            uint32_t base = (rs1 == 0) ? 0 : rv->regs[rs1];
+            uint32_t addr = base + (uint32_t)imm_i;
+            uint32_t result = 0;
+
+            if (funct3 == 0x0) {
+                /* LB - load byte (sign-extended) */
+                uint8_t val = emu_mem_read8(cpu->bus, addr);
+                result = (uint32_t)(int32_t)(int8_t)val;
+            } else if (funct3 == 0x1) {
+                /* LH - load halfword (sign-extended) */
+                uint16_t val = emu_mem_read16(cpu->bus, addr);
+                result = (uint32_t)(int32_t)(int16_t)val;
+            } else if (funct3 == 0x2) {
+                /* LW - load word */
+                result = emu_mem_read32(cpu->bus, addr);
+            } else if (funct3 == 0x4) {
+                /* LBU - load byte unsigned */
+                result = emu_mem_read8(cpu->bus, addr);
+            } else if (funct3 == 0x5) {
+                /* LHU - load halfword unsigned */
+                result = emu_mem_read16(cpu->bus, addr);
+            }
+
+            /* Write result (x0 writes are ignored) */
+            if (rd != 0) {
+                rv->regs[rd] = result;
+            }
+            break;
+        }
+
         default:
             /* Unknown instruction - treat as NOP for now */
             break;

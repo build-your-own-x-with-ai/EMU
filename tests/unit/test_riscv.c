@@ -805,6 +805,210 @@ static void test_alu_i_comparison(void) {
     printf("  PASS\n");
 }
 
+static void test_load_word(void) {
+    printf("Test: LW (load word) instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0, sizeof(ram));
+
+    /* Place test data at address 0x100 */
+    ram[0x100] = 0xEF;
+    ram[0x101] = 0xBE;
+    ram[0x102] = 0xAD;
+    ram[0x103] = 0xDE;
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* LW x1, 0x100(x0): load from address 0x100 */
+    uint32_t inst = 0x10002083;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+
+    assert(ops->get_reg(cpu, 1) == 0xDEADBEEF);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_load_byte(void) {
+    printf("Test: LB (load byte signed) instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0, sizeof(ram));
+
+    /* Test positive byte */
+    ram[0x100] = 0x42;
+    /* Test negative byte */
+    ram[0x101] = 0xFF;
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* LB x1, 0x100(x0): load positive byte */
+    uint32_t inst = 0x10000083;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 1) == 0x42);
+
+    /* LB x2, 0x101(x0): load negative byte (sign-extended) */
+    uint32_t inst2 = 0x10100103;
+    ram[4] = inst2 & 0xFF;
+    ram[5] = (inst2 >> 8) & 0xFF;
+    ram[6] = (inst2 >> 16) & 0xFF;
+    ram[7] = (inst2 >> 24) & 0xFF;
+
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 2) == 0xFFFFFFFF);  /* Sign-extended */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_load_byte_unsigned(void) {
+    printf("Test: LBU (load byte unsigned) instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0, sizeof(ram));
+
+    ram[0x100] = 0xFF;
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* LBU x1, 0x100(x0): load unsigned byte (zero-extended) */
+    uint32_t inst = 0x10004083;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 1) == 0x000000FF);  /* Zero-extended */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_load_halfword(void) {
+    printf("Test: LH, LHU (load halfword) instructions\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0, sizeof(ram));
+
+    /* Place negative halfword */
+    ram[0x100] = 0xFF;
+    ram[0x101] = 0xFF;
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* LH x1, 0x100(x0): signed halfword */
+    uint32_t inst = 0x10001083;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 1) == 0xFFFFFFFF);  /* Sign-extended */
+
+    /* LHU x2, 0x100(x0): unsigned halfword */
+    uint32_t inst2 = 0x10005103;
+    ram[4] = inst2 & 0xFF;
+    ram[5] = (inst2 >> 8) & 0xFF;
+    ram[6] = (inst2 >> 16) & 0xFF;
+    ram[7] = (inst2 >> 24) & 0xFF;
+
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 2) == 0x0000FFFF);  /* Zero-extended */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_load_with_offset(void) {
+    printf("Test: Load with base+offset addressing\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0, sizeof(ram));
+
+    ram[0x150] = 0x42;
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* Set base register */
+    ops->set_reg(cpu, 2, 0x100);
+
+    /* LW x1, 0x50(x2): load from base + offset */
+    uint32_t inst = 0x05012083;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+
+    assert(ops->get_reg(cpu, 1) == 0x42);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
 int main(void) {
     printf("Running RISC-V CPU structure tests\n\n");
 
@@ -829,6 +1033,11 @@ int main(void) {
     test_alu_i_logical();
     test_alu_i_shifts();
     test_alu_i_comparison();
+    test_load_word();
+    test_load_byte();
+    test_load_byte_unsigned();
+    test_load_halfword();
+    test_load_with_offset();
 
     printf("\nAll tests passed!\n");
     return 0;
