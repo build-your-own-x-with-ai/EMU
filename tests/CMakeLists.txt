@@ -23,3 +23,7 @@ add_test(NAME test_machine COMMAND test_machine)
 add_executable(test_riscv unit/test_riscv.c)
 target_link_libraries(test_riscv emu_core)
 add_test(NAME test_riscv COMMAND test_riscv)
+
+add_executable(test_uart unit/test_uart.c)
+target_link_libraries(test_uart emu_core)
+add_test(NAME test_uart COMMAND test_uart)
