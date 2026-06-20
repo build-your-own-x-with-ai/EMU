@@ -119,8 +119,47 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
         }
 
         case OPCODE_OP_IMM: {
-            /* I-type ALU operations - will implement in commit 16 */
-            (void)imm_i;
+            /* I-type ALU operations */
+            uint32_t src1 = (rs1 == 0) ? 0 : rv->regs[rs1];
+            uint32_t result = 0;
+
+            if (funct3 == 0x0) {
+                /* ADDI */
+                result = src1 + (uint32_t)imm_i;
+            } else if (funct3 == 0x2) {
+                /* SLTI - set less than immediate (signed) */
+                result = ((int32_t)src1 < imm_i) ? 1 : 0;
+            } else if (funct3 == 0x3) {
+                /* SLTIU - set less than immediate unsigned */
+                result = (src1 < (uint32_t)imm_i) ? 1 : 0;
+            } else if (funct3 == 0x4) {
+                /* XORI */
+                result = src1 ^ (uint32_t)imm_i;
+            } else if (funct3 == 0x6) {
+                /* ORI */
+                result = src1 | (uint32_t)imm_i;
+            } else if (funct3 == 0x7) {
+                /* ANDI */
+                result = src1 & (uint32_t)imm_i;
+            } else if (funct3 == 0x1) {
+                /* SLLI - shift left logical immediate */
+                uint32_t shamt = imm_i & 0x1F;
+                result = src1 << shamt;
+            } else if (funct3 == 0x5) {
+                uint32_t shamt = imm_i & 0x1F;
+                if ((imm_i & 0x400) == 0) {
+                    /* SRLI - shift right logical immediate */
+                    result = src1 >> shamt;
+                } else {
+                    /* SRAI - shift right arithmetic immediate */
+                    result = (uint32_t)((int32_t)src1 >> shamt);
+                }
+            }
+
+            /* Write result (x0 writes are ignored) */
+            if (rd != 0) {
+                rv->regs[rd] = result;
+            }
             break;
         }
 

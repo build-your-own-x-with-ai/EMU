@@ -610,6 +610,201 @@ static void test_decode_i_immediate(void) {
     printf("  PASS\n");
 }
 
+static void test_alu_addi(void) {
+    printf("Test: I-type ADDI instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+
+    /* ADDI x1, x0, 42 */
+    uint32_t inst = 0x02A00093;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+
+    assert(ops->get_reg(cpu, 1) == 42);
+
+    /* ADDI x2, x1, -10 (test negative immediate) */
+    uint32_t inst2 = 0xFF608113;
+    ram[4] = inst2 & 0xFF;
+    ram[5] = (inst2 >> 8) & 0xFF;
+    ram[6] = (inst2 >> 16) & 0xFF;
+    ram[7] = (inst2 >> 24) & 0xFF;
+
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 2) == 32);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_alu_i_logical(void) {
+    printf("Test: I-type XORI, ORI, ANDI instructions\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    ops->set_reg(cpu, 1, 0xF0F0F0F0);
+
+    /* XORI x2, x1, 0xFF: flip lower 8 bits */
+    uint32_t inst_xori = 0x0FF0C113;
+    ram[0] = inst_xori & 0xFF;
+    ram[1] = (inst_xori >> 8) & 0xFF;
+    ram[2] = (inst_xori >> 16) & 0xFF;
+    ram[3] = (inst_xori >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 2) == 0xF0F0F00F);
+
+    /* ORI x3, x1, 0x0F */
+    uint32_t inst_ori = 0x00F0E193;
+    ram[4] = inst_ori & 0xFF;
+    ram[5] = (inst_ori >> 8) & 0xFF;
+    ram[6] = (inst_ori >> 16) & 0xFF;
+    ram[7] = (inst_ori >> 24) & 0xFF;
+
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 3) == 0xF0F0F0FF);
+
+    /* ANDI x4, x1, 0x0FF */
+    uint32_t inst_andi = 0x0FF0F213;
+    ram[8] = inst_andi & 0xFF;
+    ram[9] = (inst_andi >> 8) & 0xFF;
+    ram[10] = (inst_andi >> 16) & 0xFF;
+    ram[11] = (inst_andi >> 24) & 0xFF;
+
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 4) == 0x000000F0);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_alu_i_shifts(void) {
+    printf("Test: I-type SLLI, SRLI, SRAI instructions\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    ops->set_reg(cpu, 1, 0x00000008);
+
+    /* SLLI x2, x1, 2: 0x00000008 << 2 = 0x00000020 */
+    uint32_t inst_slli = 0x00209113;
+    ram[0] = inst_slli & 0xFF;
+    ram[1] = (inst_slli >> 8) & 0xFF;
+    ram[2] = (inst_slli >> 16) & 0xFF;
+    ram[3] = (inst_slli >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 2) == 0x00000020);
+
+    /* SRLI x3, x1, 2: 0x00000008 >> 2 = 0x00000002 */
+    uint32_t inst_srli = 0x0020D193;
+    ram[4] = inst_srli & 0xFF;
+    ram[5] = (inst_srli >> 8) & 0xFF;
+    ram[6] = (inst_srli >> 16) & 0xFF;
+    ram[7] = (inst_srli >> 24) & 0xFF;
+
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 3) == 0x00000002);
+
+    /* SRAI x4, x1, 2: arithmetic shift with negative number */
+    ops->set_reg(cpu, 1, 0x80000000);
+    uint32_t inst_srai = 0x4020D213;
+    ram[8] = inst_srai & 0xFF;
+    ram[9] = (inst_srai >> 8) & 0xFF;
+    ram[10] = (inst_srai >> 16) & 0xFF;
+    ram[11] = (inst_srai >> 24) & 0xFF;
+
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 4) == 0xE0000000);  /* Sign extended */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_alu_i_comparison(void) {
+    printf("Test: I-type SLTI, SLTIU instructions\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* SLTI x2, x1, 10: signed comparison */
+    ops->set_reg(cpu, 1, 5);
+    uint32_t inst_slti = 0x00A0A113;
+    ram[0] = inst_slti & 0xFF;
+    ram[1] = (inst_slti >> 8) & 0xFF;
+    ram[2] = (inst_slti >> 16) & 0xFF;
+    ram[3] = (inst_slti >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 2) == 1);  /* 5 < 10 */
+
+    /* SLTIU x3, x1, 10: unsigned comparison */
+    ops->set_reg(cpu, 1, 15);
+    uint32_t inst_sltiu = 0x00A0B193;
+    ram[4] = inst_sltiu & 0xFF;
+    ram[5] = (inst_sltiu >> 8) & 0xFF;
+    ram[6] = (inst_sltiu >> 16) & 0xFF;
+    ram[7] = (inst_sltiu >> 24) & 0xFF;
+
+    ops->step(cpu);
+    assert(ops->get_reg(cpu, 3) == 0);  /* 15 >= 10 */
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
 int main(void) {
     printf("Running RISC-V CPU structure tests\n\n");
 
@@ -630,6 +825,10 @@ int main(void) {
     test_alu_comparison();
     test_decode_i_type();
     test_decode_i_immediate();
+    test_alu_addi();
+    test_alu_i_logical();
+    test_alu_i_shifts();
+    test_alu_i_comparison();
 
     printf("\nAll tests passed!\n");
     return 0;
