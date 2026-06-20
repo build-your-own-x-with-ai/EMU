@@ -69,12 +69,51 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
     /* Execute based on opcode */
     switch (opcode) {
         case OPCODE_OP: {
-            /* R-type ALU operations - will implement in commit 14 */
-            (void)rd;
-            (void)funct3;
-            (void)rs1;
-            (void)rs2;
-            (void)funct7;
+            /* R-type ALU operations */
+            uint32_t src1 = (rs1 == 0) ? 0 : rv->regs[rs1];
+            uint32_t src2 = (rs2 == 0) ? 0 : rv->regs[rs2];
+            uint32_t result = 0;
+
+            if (funct3 == 0x0) {
+                if (funct7 == 0x00) {
+                    /* ADD */
+                    result = src1 + src2;
+                } else if (funct7 == 0x20) {
+                    /* SUB */
+                    result = src1 - src2;
+                }
+            } else if (funct3 == 0x1) {
+                /* SLL - shift left logical */
+                result = src1 << (src2 & 0x1F);
+            } else if (funct3 == 0x2) {
+                /* SLT - set less than (signed) */
+                result = ((int32_t)src1 < (int32_t)src2) ? 1 : 0;
+            } else if (funct3 == 0x3) {
+                /* SLTU - set less than unsigned */
+                result = (src1 < src2) ? 1 : 0;
+            } else if (funct3 == 0x4) {
+                /* XOR */
+                result = src1 ^ src2;
+            } else if (funct3 == 0x5) {
+                if (funct7 == 0x00) {
+                    /* SRL - shift right logical */
+                    result = src1 >> (src2 & 0x1F);
+                } else if (funct7 == 0x20) {
+                    /* SRA - shift right arithmetic */
+                    result = (uint32_t)((int32_t)src1 >> (src2 & 0x1F));
+                }
+            } else if (funct3 == 0x6) {
+                /* OR */
+                result = src1 | src2;
+            } else if (funct3 == 0x7) {
+                /* AND */
+                result = src1 & src2;
+            }
+
+            /* Write result (x0 writes are ignored) */
+            if (rd != 0) {
+                rv->regs[rd] = result;
+            }
             break;
         }
 
