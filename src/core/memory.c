@@ -125,17 +125,46 @@ void emu_mem_write16(emu_memory_bus_t *bus, uint64_t addr, uint16_t val) {
 }
 
 uint32_t emu_mem_read32(emu_memory_bus_t *bus, uint64_t addr) {
-    uint8_t b0 = emu_mem_read8(bus, addr);
-    uint8_t b1 = emu_mem_read8(bus, addr + 1);
-    uint8_t b2 = emu_mem_read8(bus, addr + 2);
-    uint8_t b3 = emu_mem_read8(bus, addr + 3);
+    emu_memory_region_t *region = find_region(bus, addr);
+    if (!region) {
+        return 0xFFFFFFFF;
+    }
+
+    /* If it's a device, do a single 32-bit read */
+    if (region->device && region->device->read) {
+        return region->device->read(region->device, addr - region->base, 4);
+    }
+
+    /* For memory, read 4 bytes */
+    uint64_t offset = addr - region->base;
+    uint8_t b0 = region->data[offset];
+    uint8_t b1 = region->data[offset + 1];
+    uint8_t b2 = region->data[offset + 2];
+    uint8_t b3 = region->data[offset + 3];
     return (uint32_t)b0 | ((uint32_t)b1 << 8) |
            ((uint32_t)b2 << 16) | ((uint32_t)b3 << 24);
 }
 
 void emu_mem_write32(emu_memory_bus_t *bus, uint64_t addr, uint32_t val) {
-    emu_mem_write8(bus, addr, (uint8_t)(val & 0xFF));
-    emu_mem_write8(bus, addr + 1, (uint8_t)((val >> 8) & 0xFF));
-    emu_mem_write8(bus, addr + 2, (uint8_t)((val >> 16) & 0xFF));
-    emu_mem_write8(bus, addr + 3, (uint8_t)((val >> 24) & 0xFF));
+    emu_memory_region_t *region = find_region(bus, addr);
+    if (!region) {
+        return;
+    }
+
+    /* If it's a device, do a single 32-bit write */
+    if (region->device && region->device->write) {
+        region->device->write(region->device, addr - region->base, val, 4);
+        return;
+    }
+
+    /* For memory, write 4 bytes */
+    if (!region->writable) {
+        return;
+    }
+
+    uint64_t offset = addr - region->base;
+    region->data[offset] = (uint8_t)(val & 0xFF);
+    region->data[offset + 1] = (uint8_t)((val >> 8) & 0xFF);
+    region->data[offset + 2] = (uint8_t)((val >> 16) & 0xFF);
+    region->data[offset + 3] = (uint8_t)((val >> 24) & 0xFF);
 }
