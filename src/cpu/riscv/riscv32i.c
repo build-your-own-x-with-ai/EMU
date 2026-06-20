@@ -66,6 +66,7 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
     uint32_t rs2 = get_rs2(inst);
     uint32_t funct7 = get_funct7(inst);
     int32_t imm_i = get_imm_i(inst);
+    int32_t imm_s = get_imm_s(inst);
 
     /* Execute based on opcode */
     switch (opcode) {
@@ -191,6 +192,25 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
             /* Write result (x0 writes are ignored) */
             if (rd != 0) {
                 rv->regs[rd] = result;
+            }
+            break;
+        }
+
+        case OPCODE_STORE: {
+            /* Store instructions: SB, SH, SW */
+            uint32_t base = (rs1 == 0) ? 0 : rv->regs[rs1];
+            uint32_t addr = base + (uint32_t)imm_s;
+            uint32_t value = (rs2 == 0) ? 0 : rv->regs[rs2];
+
+            if (funct3 == 0x0) {
+                /* SB - store byte */
+                emu_mem_write8(cpu->bus, addr, (uint8_t)value);
+            } else if (funct3 == 0x1) {
+                /* SH - store halfword */
+                emu_mem_write16(cpu->bus, addr, (uint16_t)value);
+            } else if (funct3 == 0x2) {
+                /* SW - store word */
+                emu_mem_write32(cpu->bus, addr, value);
             }
             break;
         }

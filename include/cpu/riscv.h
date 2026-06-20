@@ -41,6 +41,12 @@ static inline int32_t get_imm_i(uint32_t inst) {
     return imm;
 }
 
+/* S-type immediate: sign-extend bits [31:25|11:7] */
+static inline int32_t get_imm_s(uint32_t inst) {
+    int32_t imm = ((int32_t)(inst & 0xFE000000) >> 20) | ((inst >> 7) & 0x1F);
+    return imm;
+}
+
 /* Opcodes */
 #define OPCODE_OP       0x33  /* R-type ALU operations */
 #define OPCODE_OP_IMM   0x13  /* I-type ALU operations */
