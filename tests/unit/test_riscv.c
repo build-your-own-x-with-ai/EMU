@@ -1315,6 +1315,67 @@ static void test_lui_auipc_combo(void) {
     printf("  PASS\n");
 }
 
+static void test_decode_b_immediate(void) {
+    printf("Test: B-type immediate extraction\n");
+
+    /* BEQ with offset +8 (0x8)
+     * B-type: imm[12|10:5] rs2 rs1 funct3 imm[4:1|11] opcode
+     * offset=8: imm[12:1] = 0x004 (bits: 0 0000 0100)
+     * imm[12]=0, imm[11]=0, imm[10:5]=000001, imm[4:1]=0000 */
+    uint32_t inst = 0x00208463;  /* BEQ x1, x2, 8 */
+    int32_t imm = get_imm_b(inst);
+    assert(imm == 8);
+
+    /* BEQ with offset -4 (0xFFC)
+     * offset=-4: imm[12:1] = 0xFFE (sign-extended) */
+    inst = 0xFE208EE3;  /* BEQ x1, x2, -4 */
+    imm = get_imm_b(inst);
+    assert(imm == -4);
+
+    /* BEQ with offset +16 */
+    inst = 0x00208863;
+    imm = get_imm_b(inst);
+    assert(imm == 16);
+
+    printf("  PASS\n");
+}
+
+static void test_decode_branch_instruction(void) {
+    printf("Test: Decode branch instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* BEQ x1, x2, 8 */
+    uint32_t inst = 0x00208463;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->set_reg(cpu, 1, 5);
+    ops->set_reg(cpu, 2, 5);
+
+    /* Decoder should parse without crashing */
+    uint32_t cycles = ops->step(cpu);
+    assert(cycles == 1);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
 int main(void) {
     printf("Running RISC-V CPU structure tests\n\n");
 
@@ -1352,6 +1413,8 @@ int main(void) {
     test_lui();
     test_auipc();
     test_lui_auipc_combo();
+    test_decode_b_immediate();
+    test_decode_branch_instruction();
 
     printf("\nAll tests passed!\n");
     return 0;

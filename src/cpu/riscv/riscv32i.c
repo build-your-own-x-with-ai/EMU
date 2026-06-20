@@ -68,6 +68,7 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
     int32_t imm_i = get_imm_i(inst);
     int32_t imm_s = get_imm_s(inst);
     uint32_t imm_u = get_imm_u(inst);
+    int32_t imm_b = get_imm_b(inst);
 
     /* Execute based on opcode */
     switch (opcode) {
@@ -230,6 +231,12 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
             if (rd != 0) {
                 rv->regs[rd] = result;
             }
+            break;
+        }
+
+        case OPCODE_BRANCH: {
+            /* Branch instructions - will implement in commit 21 */
+            (void)imm_b;
             break;
         }
 
