@@ -11,7 +11,8 @@
       "Bash(rm -rf build)",
       "Bash(mkdir build *)",
       "Bash(git commit *)",
-      "Bash(./tests/test_riscv)"
+      "Bash(./tests/test_riscv)",
+      "Bash(echo \"Exit code: $?\")"
     ]
   }
 }

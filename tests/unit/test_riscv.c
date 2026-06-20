@@ -1140,7 +1140,7 @@ static void test_store_with_offset(void) {
     ops->set_reg(cpu, 3, 0x42);
 
     /* SW x3, 0x50(x2): store to base + offset */
-    uint32_t inst = 0x05312823;
+    uint32_t inst = 0x04312823;
     ram[0] = inst & 0xFF;
     ram[1] = (inst >> 8) & 0xFF;
     ram[2] = (inst >> 16) & 0xFF;
@@ -1203,6 +1203,118 @@ static void test_load_store_roundtrip(void) {
     printf("  PASS\n");
 }
 
+static void test_lui(void) {
+    printf("Test: LUI (load upper immediate) instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* LUI x1, 0x12345: load 0x12345 into upper 20 bits */
+    uint32_t inst = 0x123450B7;
+    ram[0] = inst & 0xFF;
+    ram[1] = (inst >> 8) & 0xFF;
+    ram[2] = (inst >> 16) & 0xFF;
+    ram[3] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);
+
+    assert(ops->get_reg(cpu, 1) == 0x12345000);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_auipc(void) {
+    printf("Test: AUIPC (add upper immediate to PC) instruction\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* AUIPC x1, 0x1000: rd = PC + (0x1000 << 12) */
+    uint32_t inst = 0x01000097;
+    ram[0x100] = inst & 0xFF;
+    ram[0x101] = (inst >> 8) & 0xFF;
+    ram[0x102] = (inst >> 16) & 0xFF;
+    ram[0x103] = (inst >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0x100);
+    ops->step(cpu);
+
+    /* Result should be 0x100 + 0x1000000 = 0x1000100 */
+    assert(ops->get_reg(cpu, 1) == 0x1000100);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
+static void test_lui_auipc_combo(void) {
+    printf("Test: LUI + ADDI to build 32-bit constant\n");
+
+    riscv_register();
+
+    emu_cpu_t *cpu = emu_cpu_create("riscv32");
+    const emu_cpu_ops_t *ops = emu_cpu_find("riscv32");
+
+    emu_memory_bus_t *bus = emu_memory_bus_create();
+    uint8_t ram[1024];
+    memset(ram, 0x13, sizeof(ram));
+
+    emu_memory_bus_add_region(bus, 0x0, 1024, ram, true, NULL);
+    cpu->bus = bus;
+
+    /* Build 0x12345678:
+     * LUI x1, 0x12346 (0x12346000)
+     * ADDI x1, x1, 0x678 (add lower 12 bits) */
+
+    /* LUI x1, 0x12346 */
+    uint32_t inst_lui = 0x123460B7;
+    ram[0] = inst_lui & 0xFF;
+    ram[1] = (inst_lui >> 8) & 0xFF;
+    ram[2] = (inst_lui >> 16) & 0xFF;
+    ram[3] = (inst_lui >> 24) & 0xFF;
+
+    /* ADDI x1, x1, 0x678 */
+    uint32_t inst_addi = 0x67808093;
+    ram[4] = inst_addi & 0xFF;
+    ram[5] = (inst_addi >> 8) & 0xFF;
+    ram[6] = (inst_addi >> 16) & 0xFF;
+    ram[7] = (inst_addi >> 24) & 0xFF;
+
+    ops->set_pc(cpu, 0);
+    ops->step(cpu);  /* LUI */
+    ops->step(cpu);  /* ADDI */
+
+    assert(ops->get_reg(cpu, 1) == 0x12346678);
+
+    emu_memory_bus_destroy(bus);
+    emu_cpu_destroy(cpu);
+
+    printf("  PASS\n");
+}
+
 int main(void) {
     printf("Running RISC-V CPU structure tests\n\n");
 
@@ -1237,6 +1349,9 @@ int main(void) {
     test_store_halfword();
     test_store_with_offset();
     test_load_store_roundtrip();
+    test_lui();
+    test_auipc();
+    test_lui_auipc_combo();
 
     printf("\nAll tests passed!\n");
     return 0;

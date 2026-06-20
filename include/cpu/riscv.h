@@ -47,6 +47,11 @@ static inline int32_t get_imm_s(uint32_t inst) {
     return imm;
 }
 
+/* U-type immediate: bits [31:12] shifted left 12 */
+static inline uint32_t get_imm_u(uint32_t inst) {
+    return inst & 0xFFFFF000;
+}
+
 /* Opcodes */
 #define OPCODE_OP       0x33  /* R-type ALU operations */
 #define OPCODE_OP_IMM   0x13  /* I-type ALU operations */

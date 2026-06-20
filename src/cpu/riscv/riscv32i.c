@@ -67,6 +67,7 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
     uint32_t funct7 = get_funct7(inst);
     int32_t imm_i = get_imm_i(inst);
     int32_t imm_s = get_imm_s(inst);
+    uint32_t imm_u = get_imm_u(inst);
 
     /* Execute based on opcode */
     switch (opcode) {
@@ -211,6 +212,23 @@ static uint32_t riscv_step(emu_cpu_t *cpu) {
             } else if (funct3 == 0x2) {
                 /* SW - store word */
                 emu_mem_write32(cpu->bus, addr, value);
+            }
+            break;
+        }
+
+        case OPCODE_LUI: {
+            /* LUI - load upper immediate */
+            if (rd != 0) {
+                rv->regs[rd] = imm_u;
+            }
+            break;
+        }
+
+        case OPCODE_AUIPC: {
+            /* AUIPC - add upper immediate to PC */
+            uint32_t result = (rv->pc - 4) + imm_u;  /* PC was already incremented */
+            if (rd != 0) {
+                rv->regs[rd] = result;
             }
             break;
         }
