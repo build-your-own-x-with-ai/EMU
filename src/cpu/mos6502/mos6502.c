@@ -212,8 +212,50 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
         case 0x08: push_stack(cpu, mos->p | FLAG_B | FLAG_U); break;  /* PHP */
         case 0x28: mos->p = pop_stack(cpu) | FLAG_U; mos->p &= ~FLAG_B; mos->cycles++; break;  /* PLP */
 
-        /* NOP */
+        /* NOP - Official */
         case 0xEA: mos->cycles++; break;
+
+        /* Unofficial NOP instructions (1-byte, 2 cycles) */
+        case 0x1A: case 0x3A: case 0x5A: case 0x7A:
+        case 0xDA: case 0xFA:
+            mos->cycles++;
+            break;
+
+        /* Unofficial NOP instructions (2-byte, 2 cycles) */
+        case 0x80: case 0x82: case 0x89: case 0xC2: case 0xE2:
+            fetch_byte(cpu);  /* Skip immediate operand */
+            mos->cycles++;
+            break;
+
+        /* Unofficial NOP instructions (2-byte, 3 cycles, Zero Page) */
+        case 0x04: case 0x44: case 0x64:
+            fetch_byte(cpu);  /* Skip zero page address */
+            mos->cycles += 2;
+            break;
+
+        /* Unofficial NOP instructions (2-byte, 4 cycles, Zero Page,X) */
+        case 0x14: case 0x34: case 0x54: case 0x74:
+        case 0xD4: case 0xF4:
+            fetch_byte(cpu);  /* Skip zero page address */
+            mos->cycles += 3;
+            break;
+
+        /* Unofficial NOP instructions (3-byte, 4 cycles, Absolute) */
+        case 0x0C:
+            fetch_byte(cpu);  /* Skip address low */
+            fetch_byte(cpu);  /* Skip address high */
+            mos->cycles += 3;
+            break;
+
+        /* Unofficial NOP instructions (3-byte, 4-5 cycles, Absolute,X) */
+        case 0x1C: case 0x3C: case 0x5C: case 0x7C:
+        case 0xDC: case 0xFC: {
+            uint16_t base = fetch_byte(cpu) | (fetch_byte(cpu) << 8);
+            uint16_t addr_with_x = base + mos->x;
+            bool page_cross = (base & 0xFF00) != (addr_with_x & 0xFF00);
+            mos->cycles += page_cross ? 4 : 3;
+            break;
+        }
 
         /* ADC - Add with Carry */
         case 0x69: { /* ADC #imm */
@@ -236,6 +278,17 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
             mos->cycles++;
             break;
         }
+        case 0x75: { /* ADC zpg,X */
+            addr = get_address(cpu, ADDR_ZERO_PAGE_X, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a + value + (GET_FLAG(mos, FLAG_C) ? 1 : 0);
+            SET_FLAG_COND(mos, FLAG_C, result > 0xFF);
+            SET_FLAG_COND(mos, FLAG_V, (~(mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles++;
+            break;
+        }
         case 0x6D: { /* ADC abs */
             addr = get_address(cpu, ADDR_ABSOLUTE, NULL);
             uint8_t value = emu_mem_read8(cpu->bus, addr);
@@ -247,9 +300,55 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
             mos->cycles++;
             break;
         }
+        case 0x7D: { /* ADC abs,X */
+            addr = get_address(cpu, ADDR_ABSOLUTE_X, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a + value + (GET_FLAG(mos, FLAG_C) ? 1 : 0);
+            SET_FLAG_COND(mos, FLAG_C, result > 0xFF);
+            SET_FLAG_COND(mos, FLAG_V, (~(mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles += page_crossed ? 2 : 1;
+            break;
+        }
+        case 0x79: { /* ADC abs,Y */
+            addr = get_address(cpu, ADDR_ABSOLUTE_Y, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a + value + (GET_FLAG(mos, FLAG_C) ? 1 : 0);
+            SET_FLAG_COND(mos, FLAG_C, result > 0xFF);
+            SET_FLAG_COND(mos, FLAG_V, (~(mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles += page_crossed ? 2 : 1;
+            break;
+        }
+        case 0x61: { /* ADC (zpg,X) */
+            addr = get_address(cpu, ADDR_INDEXED_INDIRECT, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a + value + (GET_FLAG(mos, FLAG_C) ? 1 : 0);
+            SET_FLAG_COND(mos, FLAG_C, result > 0xFF);
+            SET_FLAG_COND(mos, FLAG_V, (~(mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles++;
+            break;
+        }
+        case 0x71: { /* ADC (zpg),Y */
+            addr = get_address(cpu, ADDR_INDIRECT_INDEXED, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a + value + (GET_FLAG(mos, FLAG_C) ? 1 : 0);
+            SET_FLAG_COND(mos, FLAG_C, result > 0xFF);
+            SET_FLAG_COND(mos, FLAG_V, (~(mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles += page_crossed ? 2 : 1;
+            break;
+        }
 
         /* SBC - Subtract with Carry */
-        case 0xE9: { /* SBC #imm */
+        case 0xE9:  /* SBC #imm (official) */
+        case 0xEB:  /* SBC #imm (unofficial) */
+        {
             uint8_t value = fetch_byte(cpu);
             uint16_t result = mos->a - value - (GET_FLAG(mos, FLAG_C) ? 0 : 1);
             SET_FLAG_COND(mos, FLAG_C, result < 0x100);
@@ -258,21 +357,113 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
             update_zn_flags(mos, mos->a);
             break;
         }
+        case 0xE5: { /* SBC zpg */
+            addr = get_address(cpu, ADDR_ZERO_PAGE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a - value - (GET_FLAG(mos, FLAG_C) ? 0 : 1);
+            SET_FLAG_COND(mos, FLAG_C, result < 0x100);
+            SET_FLAG_COND(mos, FLAG_V, ((mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles++;
+            break;
+        }
+        case 0xF5: { /* SBC zpg,X */
+            addr = get_address(cpu, ADDR_ZERO_PAGE_X, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a - value - (GET_FLAG(mos, FLAG_C) ? 0 : 1);
+            SET_FLAG_COND(mos, FLAG_C, result < 0x100);
+            SET_FLAG_COND(mos, FLAG_V, ((mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles++;
+            break;
+        }
+        case 0xED: { /* SBC abs */
+            addr = get_address(cpu, ADDR_ABSOLUTE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a - value - (GET_FLAG(mos, FLAG_C) ? 0 : 1);
+            SET_FLAG_COND(mos, FLAG_C, result < 0x100);
+            SET_FLAG_COND(mos, FLAG_V, ((mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles++;
+            break;
+        }
+        case 0xFD: { /* SBC abs,X */
+            addr = get_address(cpu, ADDR_ABSOLUTE_X, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a - value - (GET_FLAG(mos, FLAG_C) ? 0 : 1);
+            SET_FLAG_COND(mos, FLAG_C, result < 0x100);
+            SET_FLAG_COND(mos, FLAG_V, ((mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles += page_crossed ? 2 : 1;
+            break;
+        }
+        case 0xF9: { /* SBC abs,Y */
+            addr = get_address(cpu, ADDR_ABSOLUTE_Y, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a - value - (GET_FLAG(mos, FLAG_C) ? 0 : 1);
+            SET_FLAG_COND(mos, FLAG_C, result < 0x100);
+            SET_FLAG_COND(mos, FLAG_V, ((mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles += page_crossed ? 2 : 1;
+            break;
+        }
+        case 0xE1: { /* SBC (zpg,X) */
+            addr = get_address(cpu, ADDR_INDEXED_INDIRECT, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a - value - (GET_FLAG(mos, FLAG_C) ? 0 : 1);
+            SET_FLAG_COND(mos, FLAG_C, result < 0x100);
+            SET_FLAG_COND(mos, FLAG_V, ((mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles++;
+            break;
+        }
+        case 0xF1: { /* SBC (zpg),Y */
+            addr = get_address(cpu, ADDR_INDIRECT_INDEXED, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a - value - (GET_FLAG(mos, FLAG_C) ? 0 : 1);
+            SET_FLAG_COND(mos, FLAG_C, result < 0x100);
+            SET_FLAG_COND(mos, FLAG_V, ((mos->a ^ value) & (mos->a ^ result) & 0x80));
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles += page_crossed ? 2 : 1;
+            break;
+        }
 
         /* AND - Logical AND */
         case 0x29: mos->a &= fetch_byte(cpu); update_zn_flags(mos, mos->a); break;  /* AND #imm */
         case 0x25: mos->a &= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ZERO_PAGE, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+        case 0x35: mos->a &= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ZERO_PAGE_X, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
         case 0x2D: mos->a &= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ABSOLUTE, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+        case 0x3D: addr = get_address(cpu, ADDR_ABSOLUTE_X, &page_crossed); mos->a &= emu_mem_read8(cpu->bus, addr); update_zn_flags(mos, mos->a); mos->cycles += page_crossed ? 2 : 1; break;
+        case 0x39: addr = get_address(cpu, ADDR_ABSOLUTE_Y, &page_crossed); mos->a &= emu_mem_read8(cpu->bus, addr); update_zn_flags(mos, mos->a); mos->cycles += page_crossed ? 2 : 1; break;
+        case 0x21: mos->a &= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_INDEXED_INDIRECT, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+        case 0x31: addr = get_address(cpu, ADDR_INDIRECT_INDEXED, &page_crossed); mos->a &= emu_mem_read8(cpu->bus, addr); update_zn_flags(mos, mos->a); mos->cycles += page_crossed ? 2 : 1; break;
 
         /* ORA - Logical OR */
         case 0x09: mos->a |= fetch_byte(cpu); update_zn_flags(mos, mos->a); break;  /* ORA #imm */
         case 0x05: mos->a |= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ZERO_PAGE, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+        case 0x15: mos->a |= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ZERO_PAGE_X, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
         case 0x0D: mos->a |= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ABSOLUTE, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+        case 0x1D: addr = get_address(cpu, ADDR_ABSOLUTE_X, &page_crossed); mos->a |= emu_mem_read8(cpu->bus, addr); update_zn_flags(mos, mos->a); mos->cycles += page_crossed ? 2 : 1; break;
+        case 0x19: addr = get_address(cpu, ADDR_ABSOLUTE_Y, &page_crossed); mos->a |= emu_mem_read8(cpu->bus, addr); update_zn_flags(mos, mos->a); mos->cycles += page_crossed ? 2 : 1; break;
+        case 0x01: mos->a |= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_INDEXED_INDIRECT, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+        case 0x11: addr = get_address(cpu, ADDR_INDIRECT_INDEXED, &page_crossed); mos->a |= emu_mem_read8(cpu->bus, addr); update_zn_flags(mos, mos->a); mos->cycles += page_crossed ? 2 : 1; break;
 
         /* EOR - Exclusive OR */
         case 0x49: mos->a ^= fetch_byte(cpu); update_zn_flags(mos, mos->a); break;  /* EOR #imm */
         case 0x45: mos->a ^= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ZERO_PAGE, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+        case 0x55: mos->a ^= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ZERO_PAGE_X, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
         case 0x4D: mos->a ^= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ABSOLUTE, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+        case 0x5D: addr = get_address(cpu, ADDR_ABSOLUTE_X, &page_crossed); mos->a ^= emu_mem_read8(cpu->bus, addr); update_zn_flags(mos, mos->a); mos->cycles += page_crossed ? 2 : 1; break;
+        case 0x59: addr = get_address(cpu, ADDR_ABSOLUTE_Y, &page_crossed); mos->a ^= emu_mem_read8(cpu->bus, addr); update_zn_flags(mos, mos->a); mos->cycles += page_crossed ? 2 : 1; break;
+        case 0x41: mos->a ^= emu_mem_read8(cpu->bus, get_address(cpu, ADDR_INDEXED_INDIRECT, NULL)); update_zn_flags(mos, mos->a); mos->cycles++; break;
+        case 0x51: addr = get_address(cpu, ADDR_INDIRECT_INDEXED, &page_crossed); mos->a ^= emu_mem_read8(cpu->bus, addr); update_zn_flags(mos, mos->a); mos->cycles += page_crossed ? 2 : 1; break;
 
         /* CMP - Compare Accumulator */
         case 0xC9: { /* CMP #imm */
@@ -290,12 +481,55 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
             mos->cycles++;
             break;
         }
+        case 0xD5: { /* CMP zpg,X */
+            uint8_t value = emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ZERO_PAGE_X, NULL));
+            uint16_t result = mos->a - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->a >= value);
+            update_zn_flags(mos, result & 0xFF);
+            mos->cycles++;
+            break;
+        }
         case 0xCD: { /* CMP abs */
             uint8_t value = emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ABSOLUTE, NULL));
             uint16_t result = mos->a - value;
             SET_FLAG_COND(mos, FLAG_C, mos->a >= value);
             update_zn_flags(mos, result & 0xFF);
             mos->cycles++;
+            break;
+        }
+        case 0xDD: { /* CMP abs,X */
+            addr = get_address(cpu, ADDR_ABSOLUTE_X, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->a >= value);
+            update_zn_flags(mos, result & 0xFF);
+            mos->cycles += page_crossed ? 2 : 1;
+            break;
+        }
+        case 0xD9: { /* CMP abs,Y */
+            addr = get_address(cpu, ADDR_ABSOLUTE_Y, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->a >= value);
+            update_zn_flags(mos, result & 0xFF);
+            mos->cycles += page_crossed ? 2 : 1;
+            break;
+        }
+        case 0xC1: { /* CMP (zpg,X) */
+            uint8_t value = emu_mem_read8(cpu->bus, get_address(cpu, ADDR_INDEXED_INDIRECT, NULL));
+            uint16_t result = mos->a - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->a >= value);
+            update_zn_flags(mos, result & 0xFF);
+            mos->cycles++;
+            break;
+        }
+        case 0xD1: { /* CMP (zpg),Y */
+            addr = get_address(cpu, ADDR_INDIRECT_INDEXED, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint16_t result = mos->a - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->a >= value);
+            update_zn_flags(mos, result & 0xFF);
+            mos->cycles += page_crossed ? 2 : 1;
             break;
         }
 
@@ -309,6 +543,14 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
         }
         case 0xE4: { /* CPX zpg */
             uint8_t value = emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ZERO_PAGE, NULL));
+            uint16_t result = mos->x - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->x >= value);
+            update_zn_flags(mos, result & 0xFF);
+            mos->cycles++;
+            break;
+        }
+        case 0xEC: { /* CPX abs */
+            uint8_t value = emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ABSOLUTE, NULL));
             uint16_t result = mos->x - value;
             SET_FLAG_COND(mos, FLAG_C, mos->x >= value);
             update_zn_flags(mos, result & 0xFF);
@@ -332,10 +574,27 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
             mos->cycles++;
             break;
         }
+        case 0xCC: { /* CPY abs */
+            uint8_t value = emu_mem_read8(cpu->bus, get_address(cpu, ADDR_ABSOLUTE, NULL));
+            uint16_t result = mos->y - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->y >= value);
+            update_zn_flags(mos, result & 0xFF);
+            mos->cycles++;
+            break;
+        }
 
         /* INC - Increment Memory */
         case 0xE6: { /* INC zpg */
             addr = get_address(cpu, ADDR_ZERO_PAGE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            value++;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+        case 0xF6: { /* INC zpg,X */
+            addr = get_address(cpu, ADDR_ZERO_PAGE_X, NULL);
             uint8_t value = emu_mem_read8(cpu->bus, addr);
             value++;
             emu_mem_write8(cpu->bus, addr, value);
@@ -352,10 +611,28 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
             mos->cycles += 2;
             break;
         }
+        case 0xFE: { /* INC abs,X */
+            addr = get_address(cpu, ADDR_ABSOLUTE_X, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            value++;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += page_crossed ? 3 : 2;
+            break;
+        }
 
         /* DEC - Decrement Memory */
         case 0xC6: { /* DEC zpg */
             addr = get_address(cpu, ADDR_ZERO_PAGE, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            value--;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+        case 0xD6: { /* DEC zpg,X */
+            addr = get_address(cpu, ADDR_ZERO_PAGE_X, NULL);
             uint8_t value = emu_mem_read8(cpu->bus, addr);
             value--;
             emu_mem_write8(cpu->bus, addr, value);
@@ -370,6 +647,15 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
             emu_mem_write8(cpu->bus, addr, value);
             update_zn_flags(mos, value);
             mos->cycles += 2;
+            break;
+        }
+        case 0xDE: { /* DEC abs,X */
+            addr = get_address(cpu, ADDR_ABSOLUTE_X, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            value--;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += page_crossed ? 3 : 2;
             break;
         }
 
@@ -508,6 +794,26 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
             mos->cycles += 2;
             break;
         }
+        case 0x16: { /* ASL zpg,X */
+            addr = get_address(cpu, ADDR_ZERO_PAGE_X, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            SET_FLAG_COND(mos, FLAG_C, value & 0x80);
+            value <<= 1;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+        case 0x1E: { /* ASL abs,X */
+            addr = get_address(cpu, ADDR_ABSOLUTE_X, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            SET_FLAG_COND(mos, FLAG_C, value & 0x80);
+            value <<= 1;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 3;
+            break;
+        }
 
         /* LSR - Logical Shift Right */
         case 0x4A: { /* LSR A */
@@ -535,6 +841,26 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
             emu_mem_write8(cpu->bus, addr, value);
             update_zn_flags(mos, value);
             mos->cycles += 2;
+            break;
+        }
+        case 0x56: { /* LSR zpg,X */
+            addr = get_address(cpu, ADDR_ZERO_PAGE_X, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            SET_FLAG_COND(mos, FLAG_C, value & 0x01);
+            value >>= 1;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+        case 0x5E: { /* LSR abs,X */
+            addr = get_address(cpu, ADDR_ABSOLUTE_X, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            SET_FLAG_COND(mos, FLAG_C, value & 0x01);
+            value >>= 1;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 3;
             break;
         }
 
@@ -569,6 +895,28 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
             mos->cycles += 2;
             break;
         }
+        case 0x36: { /* ROL zpg,X */
+            addr = get_address(cpu, ADDR_ZERO_PAGE_X, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint8_t old_carry = GET_FLAG(mos, FLAG_C) ? 1 : 0;
+            SET_FLAG_COND(mos, FLAG_C, value & 0x80);
+            value = (value << 1) | old_carry;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+        case 0x3E: { /* ROL abs,X */
+            addr = get_address(cpu, ADDR_ABSOLUTE_X, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint8_t old_carry = GET_FLAG(mos, FLAG_C) ? 1 : 0;
+            SET_FLAG_COND(mos, FLAG_C, value & 0x80);
+            value = (value << 1) | old_carry;
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 3;
+            break;
+        }
 
         /* ROR - Rotate Right */
         case 0x6A: { /* ROR A */
@@ -599,6 +947,28 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
             emu_mem_write8(cpu->bus, addr, value);
             update_zn_flags(mos, value);
             mos->cycles += 2;
+            break;
+        }
+        case 0x76: { /* ROR zpg,X */
+            addr = get_address(cpu, ADDR_ZERO_PAGE_X, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint8_t old_carry = GET_FLAG(mos, FLAG_C) ? 1 : 0;
+            SET_FLAG_COND(mos, FLAG_C, value & 0x01);
+            value = (value >> 1) | (old_carry << 7);
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 2;
+            break;
+        }
+        case 0x7E: { /* ROR abs,X */
+            addr = get_address(cpu, ADDR_ABSOLUTE_X, NULL);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            uint8_t old_carry = GET_FLAG(mos, FLAG_C) ? 1 : 0;
+            SET_FLAG_COND(mos, FLAG_C, value & 0x01);
+            value = (value >> 1) | (old_carry << 7);
+            emu_mem_write8(cpu->bus, addr, value);
+            update_zn_flags(mos, value);
+            mos->cycles += 3;
             break;
         }
 
@@ -645,6 +1015,204 @@ static uint32_t mos6502_step(emu_cpu_t *cpu) {
             SET_FLAG(mos, FLAG_I);
             mos->pc = read_word(cpu, VECTOR_IRQ);
             mos->cycles += 4;
+            break;
+        }
+
+        /* === UNOFFICIAL INSTRUCTIONS === */
+
+        /* LAX - Load A and X with memory */
+        case 0xA7: case 0xB7: case 0xAF: case 0xBF: case 0xA3: case 0xB3: {
+            addr = get_address(cpu,
+                (opcode == 0xA7) ? ADDR_ZERO_PAGE :
+                (opcode == 0xB7) ? ADDR_ZERO_PAGE_Y :
+                (opcode == 0xAF) ? ADDR_ABSOLUTE :
+                (opcode == 0xBF) ? ADDR_ABSOLUTE_Y :
+                (opcode == 0xA3) ? ADDR_INDEXED_INDIRECT :
+                ADDR_INDIRECT_INDEXED, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            mos->a = value;
+            mos->x = value;
+            update_zn_flags(mos, value);
+            mos->cycles += (opcode == 0xA7) ? 2 :
+                          (opcode == 0xB7) ? 3 :
+                          (opcode == 0xAF) ? 3 :
+                          (opcode == 0xBF) ? 3 + page_crossed :
+                          (opcode == 0xA3) ? 5 : 4 + page_crossed;
+            break;
+        }
+
+        /* SAX - Store A AND X */
+        case 0x87: case 0x97: case 0x8F: case 0x83: {
+            addr = get_address(cpu,
+                (opcode == 0x87) ? ADDR_ZERO_PAGE :
+                (opcode == 0x97) ? ADDR_ZERO_PAGE_Y :
+                (opcode == 0x8F) ? ADDR_ABSOLUTE :
+                ADDR_INDEXED_INDIRECT, NULL);
+            emu_mem_write8(cpu->bus, addr, mos->a & mos->x);
+            mos->cycles += (opcode == 0x87) ? 2 :
+                          (opcode == 0x97) ? 3 :
+                          (opcode == 0x8F) ? 3 : 5;
+            break;
+        }
+
+        /* DCP - Decrement memory then Compare with A */
+        case 0xC7: case 0xD7: case 0xCF: case 0xDF: case 0xDB: case 0xD3: case 0xC3: {
+            addr = get_address(cpu,
+                (opcode == 0xC7) ? ADDR_ZERO_PAGE :
+                (opcode == 0xD7) ? ADDR_ZERO_PAGE_X :
+                (opcode == 0xCF) ? ADDR_ABSOLUTE :
+                (opcode == 0xDF) ? ADDR_ABSOLUTE_X :
+                (opcode == 0xDB) ? ADDR_ABSOLUTE_Y :
+                (opcode == 0xD3) ? ADDR_INDIRECT_INDEXED :
+                ADDR_INDEXED_INDIRECT, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            value--;
+            emu_mem_write8(cpu->bus, addr, value);
+            /* Compare with A */
+            uint8_t result = mos->a - value;
+            SET_FLAG_COND(mos, FLAG_C, mos->a >= value);
+            update_zn_flags(mos, result);
+            mos->cycles += (opcode == 0xC7) ? 5 :
+                          (opcode == 0xD7) ? 6 :
+                          (opcode == 0xCF) ? 6 :
+                          (opcode == 0xDF || opcode == 0xDB) ? 7 :
+                          8;
+            break;
+        }
+
+        /* ISB - Increment memory then SBC */
+        case 0xE7: case 0xF7: case 0xEF: case 0xFF: case 0xFB: case 0xE3: case 0xF3: {
+            addr = get_address(cpu,
+                (opcode == 0xE7) ? ADDR_ZERO_PAGE :
+                (opcode == 0xF7) ? ADDR_ZERO_PAGE_X :
+                (opcode == 0xEF) ? ADDR_ABSOLUTE :
+                (opcode == 0xFF) ? ADDR_ABSOLUTE_X :
+                (opcode == 0xFB) ? ADDR_ABSOLUTE_Y :
+                (opcode == 0xE3) ? ADDR_INDEXED_INDIRECT :
+                ADDR_INDIRECT_INDEXED, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            value++;
+            emu_mem_write8(cpu->bus, addr, value);
+            /* SBC with the incremented value */
+            uint16_t result = mos->a - value - (GET_FLAG(mos, FLAG_C) ? 0 : 1);
+            SET_FLAG_COND(mos, FLAG_C, result < 0x100);
+            SET_FLAG_COND(mos, FLAG_V, ((mos->a ^ value) & (mos->a ^ result) & 0x80) != 0);
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles += (opcode == 0xE7) ? 5 :
+                          (opcode == 0xF7) ? 6 :
+                          (opcode == 0xEF) ? 6 :
+                          (opcode == 0xFF || opcode == 0xFB) ? 7 :
+                          8;
+            break;
+        }
+
+        /* SLO - Shift left then OR with A */
+        case 0x07: case 0x17: case 0x0F: case 0x1F: case 0x1B: case 0x03: case 0x13: {
+            addr = get_address(cpu,
+                (opcode == 0x07) ? ADDR_ZERO_PAGE :
+                (opcode == 0x17) ? ADDR_ZERO_PAGE_X :
+                (opcode == 0x0F) ? ADDR_ABSOLUTE :
+                (opcode == 0x1F) ? ADDR_ABSOLUTE_X :
+                (opcode == 0x1B) ? ADDR_ABSOLUTE_Y :
+                (opcode == 0x03) ? ADDR_INDEXED_INDIRECT :
+                ADDR_INDIRECT_INDEXED, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            /* ASL */
+            SET_FLAG_COND(mos, FLAG_C, value & 0x80);
+            value <<= 1;
+            emu_mem_write8(cpu->bus, addr, value);
+            /* ORA */
+            mos->a |= value;
+            update_zn_flags(mos, mos->a);
+            mos->cycles += (opcode == 0x07) ? 5 :
+                          (opcode == 0x17) ? 6 :
+                          (opcode == 0x0F) ? 6 :
+                          (opcode == 0x1F || opcode == 0x1B) ? 7 :
+                          8;
+            break;
+        }
+
+        /* RLA - Rotate left then AND with A */
+        case 0x27: case 0x37: case 0x2F: case 0x3F: case 0x3B: case 0x33: case 0x23: {
+            addr = get_address(cpu,
+                (opcode == 0x27) ? ADDR_ZERO_PAGE :
+                (opcode == 0x37) ? ADDR_ZERO_PAGE_X :
+                (opcode == 0x2F) ? ADDR_ABSOLUTE :
+                (opcode == 0x3F) ? ADDR_ABSOLUTE_X :
+                (opcode == 0x3B) ? ADDR_ABSOLUTE_Y :
+                (opcode == 0x33) ? ADDR_INDIRECT_INDEXED :
+                ADDR_INDEXED_INDIRECT, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            /* ROL */
+            uint8_t old_carry = GET_FLAG(mos, FLAG_C) ? 1 : 0;
+            SET_FLAG_COND(mos, FLAG_C, value & 0x80);
+            value = (value << 1) | old_carry;
+            emu_mem_write8(cpu->bus, addr, value);
+            /* AND */
+            mos->a &= value;
+            update_zn_flags(mos, mos->a);
+            mos->cycles += (opcode == 0x27) ? 5 :
+                          (opcode == 0x37) ? 6 :
+                          (opcode == 0x2F) ? 6 :
+                          (opcode == 0x3F || opcode == 0x3B) ? 7 :
+                          8;
+            break;
+        }
+
+        /* SRE - Shift right then XOR with A */
+        case 0x47: case 0x57: case 0x4F: case 0x5F: case 0x5B: case 0x43: case 0x53: {
+            addr = get_address(cpu,
+                (opcode == 0x47) ? ADDR_ZERO_PAGE :
+                (opcode == 0x57) ? ADDR_ZERO_PAGE_X :
+                (opcode == 0x4F) ? ADDR_ABSOLUTE :
+                (opcode == 0x5F) ? ADDR_ABSOLUTE_X :
+                (opcode == 0x5B) ? ADDR_ABSOLUTE_Y :
+                (opcode == 0x43) ? ADDR_INDEXED_INDIRECT :
+                ADDR_INDIRECT_INDEXED, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            /* LSR */
+            SET_FLAG_COND(mos, FLAG_C, value & 0x01);
+            value >>= 1;
+            emu_mem_write8(cpu->bus, addr, value);
+            /* EOR */
+            mos->a ^= value;
+            update_zn_flags(mos, mos->a);
+            mos->cycles += (opcode == 0x47) ? 5 :
+                          (opcode == 0x57) ? 6 :
+                          (opcode == 0x4F) ? 6 :
+                          (opcode == 0x5F || opcode == 0x5B) ? 7 :
+                          8;
+            break;
+        }
+
+        /* RRA - Rotate right then ADC */
+        case 0x67: case 0x77: case 0x6F: case 0x7F: case 0x7B: case 0x63: case 0x73: {
+            addr = get_address(cpu,
+                (opcode == 0x67) ? ADDR_ZERO_PAGE :
+                (opcode == 0x77) ? ADDR_ZERO_PAGE_X :
+                (opcode == 0x6F) ? ADDR_ABSOLUTE :
+                (opcode == 0x7F) ? ADDR_ABSOLUTE_X :
+                (opcode == 0x7B) ? ADDR_ABSOLUTE_Y :
+                (opcode == 0x63) ? ADDR_INDEXED_INDIRECT :
+                ADDR_INDIRECT_INDEXED, &page_crossed);
+            uint8_t value = emu_mem_read8(cpu->bus, addr);
+            /* ROR */
+            uint8_t old_carry = GET_FLAG(mos, FLAG_C) ? 0x80 : 0;
+            SET_FLAG_COND(mos, FLAG_C, value & 0x01);
+            value = (value >> 1) | old_carry;
+            emu_mem_write8(cpu->bus, addr, value);
+            /* ADC */
+            uint16_t result = mos->a + value + (GET_FLAG(mos, FLAG_C) ? 1 : 0);
+            SET_FLAG_COND(mos, FLAG_C, result > 0xFF);
+            SET_FLAG_COND(mos, FLAG_V, (~(mos->a ^ value) & (mos->a ^ result) & 0x80) != 0);
+            mos->a = result & 0xFF;
+            update_zn_flags(mos, mos->a);
+            mos->cycles += (opcode == 0x67) ? 5 :
+                          (opcode == 0x77) ? 6 :
+                          (opcode == 0x6F) ? 6 :
+                          (opcode == 0x7F || opcode == 0x7B) ? 7 :
+                          8;
             break;
         }
 
@@ -697,6 +1265,30 @@ static void mos6502_set_reg(emu_cpu_t *cpu, int reg, uint64_t value) {
     }
 }
 
+static void mos6502_nmi(emu_cpu_t *cpu) {
+    if (!cpu || !cpu->arch_data) return;
+    mos6502_cpu_t *mos = (mos6502_cpu_t *)cpu->arch_data;
+
+    /* Push PC to stack */
+    push_stack(cpu, (mos->pc >> 8) & 0xFF);
+    push_stack(cpu, mos->pc & 0xFF);
+
+    /* Push status register with B flag cleared and U flag set */
+    uint8_t status_copy = mos->p;
+    status_copy &= ~FLAG_B;
+    status_copy |= FLAG_U;
+    push_stack(cpu, status_copy);
+
+    /* Disable interrupts */
+    SET_FLAG(mos, FLAG_I);
+
+    /* Add 2 extra cycles for NMI */
+    mos->cycles += 2;
+
+    /* Load PC from NMI vector */
+    mos->pc = read_word(cpu, VECTOR_NMI);
+}
+
 static void mos6502_reset(emu_cpu_t *cpu) {
     if (!cpu || !cpu->arch_data) return;
     mos6502_cpu_t *mos = (mos6502_cpu_t *)cpu->arch_data;
@@ -712,6 +1304,14 @@ static void mos6502_reset(emu_cpu_t *cpu) {
     /* Load PC from reset vector */
     mos->pc = read_word(cpu, VECTOR_RESET);
 }
+
+static void mos6502_deliver_interrupt(emu_cpu_t *cpu, int irq) {
+    (void)irq;
+    mos6502_nmi(cpu);
+}
+
+/* Forward declaration of ops structure */
+static const emu_cpu_ops_t mos6502_ops;
 
 static emu_cpu_t* mos6502_create(void) {
     emu_cpu_t *cpu = malloc(sizeof(emu_cpu_t));
@@ -729,7 +1329,7 @@ static emu_cpu_t* mos6502_create(void) {
 
     cpu->arch_data = mos;
     cpu->bus = NULL;
-    cpu->ops = NULL;
+    cpu->ops = &mos6502_ops;  /* Set ops pointer! */
 
     return cpu;
 }
@@ -750,6 +1350,7 @@ static const emu_cpu_ops_t mos6502_ops = {
     .set_pc = mos6502_set_pc,
     .get_reg = mos6502_get_reg,
     .set_reg = mos6502_set_reg,
+    .deliver_interrupt = mos6502_deliver_interrupt,
 };
 
 void mos6502_register(void) {

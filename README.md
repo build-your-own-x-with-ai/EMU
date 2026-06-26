@@ -23,6 +23,31 @@
 - 栈操作 (PUSH/POP)
 - 寄存器组选择 (4 组 × 8 寄存器)
 
+#### 3. MOS 6502
+- **经典 8 位处理器**（用于 NES、Apple II、Commodore 64）
+- 完整的指令集支持
+- 精确的周期计数
+- NMI/IRQ 中断处理
+
+### NES 模拟器
+
+**完整的 NES (Nintendo Entertainment System) 模拟器**，基于 MOS 6502 CPU：
+- **卡带加载器**: 支持 iNES 格式 ROM (`.nes` 文件)
+- **PPU (图像处理单元)**: 处理图形、精灵、滚动和 VBLANK 中断
+- **手柄输入**: 标准 NES 控制器支持
+- **内存映射**: 精确的 NES 内存布局和镜像
+- **图形渲染**: 完整的背景和精灵渲染系统
+- **SDL2 显示**: 窗口输出和键盘输入
+- **支持特性**:
+  - iNES 1.0 格式
+  - Mapper 0 (NROM)
+  - 垂直/水平/四屏镜像
+  - NMI 中断
+  - PPU 寄存器和时序
+  - OAM (精灵) 内存和 DMA
+  - 64 色调色板
+  - 256×240 分辨率
+
 ### 核心系统
 
 - **内存总线系统**: 支持 RAM 和 MMIO 设备的统一地址空间
@@ -79,10 +104,76 @@
 - UART 设备配置和数据传输
 - 程序执行和设备交互
 
+### MCS-51/8051 演示程序
+位于 `targets/mcs51-demo/`
+
+功能演示:
+- 算术和逻辑运算
+- 子程序调用和返回
+- 循环和分支
+- I/O 端口操作
+- 程序加载器 (Intel HEX 和二进制格式)
+
+### MOS 6502 演示程序
+位于 `targets/mos6502-demo/`
+
+功能演示:
+- 基本指令执行
+- 内存访问
+- 标志位操作
+
+### NES 模拟器演示
+位于 `targets/nes-demo/`
+
+功能演示:
+- 加载 iNES 格式 ROM
+- NES 机器初始化 (CPU, PPU, 卡带, 手柄)
+- 执行游戏代码
+- PPU 状态显示 (扫描线, VBLANK)
+- NMI 中断处理
+
+### NES SDL 模拟器 (带图形)
+位于 `targets/nes-sdl/`
+
+**完整的可玩 NES 模拟器！**
+
+功能演示:
+- ✅ **完整图形渲染** - 256×240 分辨率
+- ✅ **背景渲染** - 瓦片和滚动支持
+- ✅ **精灵渲染** - OAM 精灵系统
+- ✅ **键盘输入** - 完整的手柄映射
+- ✅ **SDL2 窗口** - 3× 缩放显示
+- ✅ **60 FPS** - VSync 同步
+
+**控制:**
+- 方向键/WASD - D-Pad
+- Z/J - B 按钮
+- X/K - A 按钮
+- Enter - Start
+- Space - Select
+- ESC - 退出
+
+**支持的游戏 (Mapper 0):**
+- Donkey Kong
+- Pac-Man
+- Balloon Fight
+- Ice Climber
+- Super Mario Bros
+- 自制游戏
+
+**截图展示:**
+![Super Mario Bros](screenshots/SuperMarioBro.png)
+![Normal Operations](screenshots/Normal_ops.png)
+![Invalid Operations](screenshots/Invalid_ops.png)
+
 **运行演示:**
 ```bash
 cd build
 ./targets/freertos-riscv/riscv_demo
+./targets/mcs51-demo/mcs51_demo
+./targets/mos6502-demo/mos6502_demo
+./targets/nes-demo/nes_demo path/to/game.nes         # 无头模式
+./targets/nes-sdl/nes_sdl path/to/game.nes           # 带图形 (需要 SDL2)
 ```
 
 **输出:**
@@ -175,17 +266,20 @@ EMU/
 ## 已完成的任务
 
 ✅ **RISC-V RV32I 完整指令集** - 所有基础指令，47 条  
+✅ **MCS-51/8051 架构** - 经典 8 位微控制器，202 条指令  
+✅ **MOS 6502 架构** - 经典 8 位处理器，完整指令集  
+✅ **NES 模拟器** - 完整的 NES 支持 (CPU, PPU, 卡带, 手柄)  
+✅ **NES 图形渲染** - 完整的背景和精灵渲染，SDL2 显示  
 ✅ **UART 设备** - 串口通信，带 FIFO 和中断  
 ✅ **定时器设备** - RTOS 时钟源，多种模式  
-✅ **RISC-V 演示程序** - 可运行的示例应用  
-✅ **MCS-51/8051 架构** - 经典 8 位微控制器  
+✅ **多个演示程序** - RISC-V, MCS-51, MOS 6502, NES  
 
 ## 待实现功能
 
-- **GDB 远程调试支持** - GDB RSP 协议实现
-- **更多 8051 指令** - 扩展指令集覆盖
+- **GDB 远程调试支持** - GDB RSP 协议实现（开发中）
+- **NES APU** - 音频处理单元
+- **NES Mappers** - 支持更多 mapper (1, 2, 3, 等)
 - **更多外设** - GPIO, SPI, I2C, ADC
-- **NES/6502 架构** - 第三个 CPU 架构
 - **完整的 FreeRTOS 移植** - 任务调度和 RTOS API
 
 ## 技术亮点

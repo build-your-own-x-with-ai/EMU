@@ -10,6 +10,14 @@ add_library(emu_core STATIC
     cpu/mos6502/mos6502.c
     devices/uart.c
     devices/timer.c
+    nes/cartridge.c
+    nes/joypad.c
+    nes/ppu.c
+    nes/bus.c
+    nes/palette.c
+    nes/frame.c
+    nes/render.c
+    nes/memory_bus.c
 )
 
 target_include_directories(emu_core PUBLIC ${CMAKE_SOURCE_DIR}/include)

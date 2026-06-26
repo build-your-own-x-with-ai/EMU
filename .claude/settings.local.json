@@ -12,7 +12,21 @@
       "Bash(mkdir build *)",
       "Bash(git commit *)",
       "Bash(./tests/test_riscv)",
-      "Bash(echo \"Exit code: $?\")"
+      "Bash(echo \"Exit code: $?\")",
+      "Bash(lldb *)",
+      "Bash(nm ./targets/nes-demo/nes_demo)",
+      "Bash(./targets/nes-demo/nes_demo *)",
+      "Bash(git add *)",
+      "Bash(./targets/nes-sdl/nes_sdl /tmp/nestest.nes)",
+      "Bash(pkill nes_sdl)",
+      "Bash(/tmp/nes_debug)",
+      "Bash(timeout 2 ./targets/nes-sdl/nes_sdl /tmp/super.nes)",
+      "Bash(timeout 1 ./targets/nes-sdl/nes_sdl /tmp/super.nes)",
+      "Bash(awk '/^static uint32_t mos6502_step/,/^}$/ {print NR\": \"$0}' /Users/i/Code/Build_Your_Onw_X_With_AI/EMU_GitHub/src/cpu/mos6502/mos6502.c)",
+      "Bash(sed -i '' 's/ADDR_INDIRECT_X/ADDR_INDEXED_INDIRECT/g' src/cpu/mos6502/mos6502.c)",
+      "Bash(sed -i '' 's/ADDR_INDIRECT_Y/ADDR_INDIRECT_INDEXED/g' src/cpu/mos6502/mos6502.c)",
+      "Read(//Users/i/Desktop/**)",
+      "Bash(ffmpeg -i \"录屏2026-06-27 21.14.52.mov\" -vf \"select='not\\(mod\\(n\\\\,30\\)\\)'\" -frames:v 10 -vsync vfr /tmp/frame_%03d.png)"
     ]
   }
 }
